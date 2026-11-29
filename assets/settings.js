@@ -2,8 +2,8 @@
 
 function settingsPanel() {
   const themeOption = (value, label, symbol) =>
-    '<label class="theme-option"><input type="radio" name="color-theme" value="' + value + '"' +
-    (preferences.theme === value ? ' checked' : '') + '><span>' + icon(symbol) + ' ' + label + '</span></label>';
+    '<button type="button" class="theme-option" data-theme-option="' + value + '" aria-pressed="' +
+    (preferences.theme === value) + '">' + icon(symbol) + ' ' + label + '</button>';
 
   return '<section id="settings-panel" aria-labelledby="settings-heading">' +
     '<header class="settings-header"><h2 id="settings-heading">Ajustes</h2></header>' +
@@ -21,18 +21,26 @@ function settingsPanel() {
     '</section></div></section>';
 }
 
-document.addEventListener('input', event => {
-  const slider = event.target;
-  if (slider.id !== 'refresh-interval') return;
-  $('#refresh-value').value = slider.value + ' s';
-  slider.setAttribute('aria-valuetext', slider.value + ' segundos');
+$('#settings-host').innerHTML=settingsPanel();
+
+$('#settings-host').addEventListener('click',event=>{
+  const option=event.target.closest('[data-theme-option]');
+  if(!option)return;
+  preferences.setTheme(option.dataset.themeOption);
+  for(const button of $('#settings-host').querySelectorAll('[data-theme-option]')){
+    button.setAttribute('aria-pressed',String(button===option));
+  }
 });
 
-document.addEventListener('change', event => {
-  const control = event.target;
-  if (control.name === 'color-theme') preferences.setTheme(control.value);
-  if (control.id !== 'refresh-interval') return;
-  preferences.setInterval(control.valueAsNumber);
+function updateInterval(event){
+  const {value,valueAsNumber}=event.target;
+  if(event.target.id!=='refresh-interval')return;
+  $('#refresh-value').value=value+' s';
+  event.target.setAttribute('aria-valuetext',value+' segundos');
+  if(valueAsNumber===preferences.interval)return;
+  preferences.setInterval(valueAsNumber);
   renderStatus();
   scheduleAutoRefresh();
-});
+}
+$('#settings-host').addEventListener('input',updateInterval);
+$('#settings-host').addEventListener('change',updateInterval);

@@ -146,18 +146,27 @@ function render(animate=false){
   const a=area();$('#title-year').textContent=yearPic(S.date);$('#election-date').textContent=longDate(S.date);$('#territory-caption').textContent=scopeName();$('#election').value=S.date;
   $('#nav-panel').classList.toggle('chosen',current());$('#nav-archive').classList.toggle('chosen',!current());
   document.querySelectorAll('[data-chamber]').forEach(el=>el.setAttribute('aria-pressed',String(S.chamber===el.dataset.chamber)));
-  document.querySelectorAll('[data-tab]').forEach(el=>{el.classList.toggle('selected',el.dataset.tab===S.tab);if(el.dataset.tab===S.tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
+  renderNavigation();
   renderStatus();
-  const settingsOpen=S.tab==='ajustes';
-  $('#kpis').hidden=settingsOpen;
-  if(!settingsOpen)renderKpis();
-  if(!settingsOpen||!$('#settings-panel'))renderContent(animate);
+  if(S.tab!=='ajustes'){renderKpis();renderContent(animate)}
   document.title=chamberName()+' '+yearPic(S.date)+' · '+a.name+' | Pulso Electoral'
+}
+function renderNavigation(){
+  const settingsOpen=S.tab==='ajustes';
+  $('#settings-host').hidden=!settingsOpen;
+  $('#content').hidden=settingsOpen;
+  $('#kpis').hidden=settingsOpen;
+  for(const button of document.querySelectorAll('[data-tab]')){
+    const selected=button.dataset.tab===S.tab;
+    button.classList.toggle('selected',selected);
+    if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+  }
 }
 function renderContent(animate=false){
   const el=$('#content');
   const active=document.activeElement,id=active?.id,selection=typeof active?.selectionStart==='number'?[active.selectionStart,active.selectionEnd]:null;
-  const countTables=['#count-party-table','.territory-count'].map(selector=>{
+  const openDetails=!animate?[...el.querySelectorAll('.seat-method[open]')].map(node=>node.id):[];
+  const countTables=['#count-party-table','.territory-count','.seat-margins'].map(selector=>{
     const wrapper=el.querySelector(selector)?.querySelector('.table-scroll')||el.querySelector(selector)?.closest('.table-scroll');
     return [selector,!animate&&wrapper?[wrapper.scrollLeft,wrapper.scrollTop]:null];
   });
@@ -167,7 +176,10 @@ function renderContent(animate=false){
   if(S.tab==='territorio')el.innerHTML=territoryPanel();
   if(S.tab==='participacion')el.innerHTML=participationPanel();
   if(S.tab==='pactos')el.innerHTML=pactPanel();
-  if(S.tab==='ajustes')el.innerHTML=settingsPanel();
+  for(const detailId of openDetails){
+    const detail=document.getElementById(detailId);
+    if(detail)detail.open=true;
+  }
   for(const wrapper of el.querySelectorAll('.table-scroll')){
     const title=wrapper.closest('.card')?.querySelector('h2,h3')?.textContent;
     wrapper.tabIndex=0;
@@ -185,7 +197,8 @@ function renderContent(animate=false){
 }
 function gotoTab(tab){
   if(!['resumen','resultados','escrutinio','territorio','participacion','pactos','ajustes'].includes(tab))return;S.tab=tab;
-  if(location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);if(S.doc)render(true)
+  if(location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);
+  if(S.doc)render(true);else renderNavigation();
 }
 function setArea(id){S.area=id;S.search='';S.pacts.clear();S.municipal=null;S.municipalId='';S.municipalToken++;render(true)}
 

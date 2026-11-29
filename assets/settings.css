@@ -7,12 +7,10 @@
 .settings-card legend {padding:0 6px;margin-left:-6px}
 .interval-card {margin-top:.72rem}
 .theme-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.theme-option {min-width:0;position:relative;cursor:pointer}
-.theme-option input {position:absolute;inset-inline-start:10px;inset-block-start:10px;opacity:0}
-.theme-option span {display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:6px;border:1px solid var(--line);border-radius:9px;font-weight:650}
-.theme-option span:hover {border-color:var(--accent)}
-.theme-option input:checked+span {background:color-mix(in srgb,var(--accent) 12%,var(--card));border-color:var(--accent);color:var(--accent)}
-.theme-option input:focus-visible+span {outline:2px solid var(--accent);outline-offset:3px}
+.theme-option {min-width:0;display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:6px;border:1px solid var(--line);border-radius:9px;font-weight:650}
+.theme-option:hover {border-color:var(--accent)}
+.theme-option[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 12%,var(--card));border-color:var(--accent);color:var(--accent)}
+.theme-option:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 .settings-row,.interval-ends {display:flex;align-items:center;justify-content:space-between;gap:12px}
 #refresh-value {white-space:nowrap;font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
 #refresh-interval {display:block;width:100%;min-height:32px;margin:7px 0 0;cursor:pointer;accent-color:var(--accent)}

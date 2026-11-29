@@ -81,7 +81,8 @@ async function runAutoRefresh(){
 document.addEventListener('visibilitychange',scheduleAutoRefresh);
 window.addEventListener('online',()=>{if(current()&&S.doc)void refresh()});
 (async function start(){
-  try{const index=await localData('data/archive/index.json');S.index=index.elections.slice().sort((a,b)=>b.date.localeCompare(a.date));$('#election').innerHTML=electionOptions();gotoTab(location.hash.slice(1)||'resumen');await loadSelection()}
+  gotoTab(location.hash.slice(1)||'resumen');
+  try{const index=await localData('data/archive/index.json');S.index=index.elections.slice().sort((a,b)=>b.date.localeCompare(a.date));$('#election').innerHTML=electionOptions();await loadSelection()}
   catch(err){$('#content').innerHTML='<div class="empty">No se pudo abrir el índice electoral. Abre la carpeta completa en un navegador actualizado.</div>';$('#network').textContent='Error al leer el archivo';console.error(err)}
 })();
 

@@ -102,6 +102,7 @@ function scrutinyPanel(){
     scrutinySummary(a)+'<div class="count-grid count-results">'+chamberCard()+'<section class="card card-pad"><div class="card-top"><div><h2>Recuento por candidatura</h2><p class="card-sub">'+E(scopeName())+' · '+E(chamberName())+'</p></div></div>'+
     '<div class="table-tools">'+scrutinySearch('count-party-search','Buscar candidatura',scrutinyState.party)+field('count-order','Orden del recuento',orderOptions,'bars')+'</div>'+
     '<div id="count-party-table">'+scrutinyTable(a)+'</div></section></div>'+
+    '<div class="seat-insights">'+seatMarginPanel()+blocSummary(a)+'</div>'+
     '<section class="card card-pad count-territories sect-gap"><div class="card-top"><div><h2>Desglose territorial</h2><p class="card-sub">Selecciona un territorio para abrir su recuento.</p></div></div>'+
     '<div class="table-tools">'+scrutinySearch('count-territory-search','Buscar territorio',scrutinyState.territory)+field('count-group','Nivel territorial',groups)+'</div>'+
     '<div id="count-territory-table">'+scrutinyTerritories()+'</div></section>'+senateDistricts()+'</section>';
