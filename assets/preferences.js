@@ -10,7 +10,8 @@ const preferences = (() => {
   } catch {}
 
   let theme = (saved?.theme??prior?.theme) === 'dark' ? 'dark' : 'light';
-  let interval = validInterval(saved?.interval) ? saved.interval : 180;
+  const savedInterval=saved?.interval??prior?.interval;
+  let interval = validInterval(savedInterval) ? savedInterval : 180;
 
   function applyTheme() {
     document.documentElement.dataset.theme = theme;

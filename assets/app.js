@@ -116,7 +116,10 @@ async function refresh(manual=false){
 function renderStatus(){
   const m=S.mode;
   const info={archive:['Archivo histórico','Resultados de la convocatoria'],live:['Seguimiento en vivo','Consulta automática cada '+preferences.interval+' s'],partial:['Cobertura parcial','Se conservan las últimas cifras disponibles'],snapshot:['Última lectura guardada','Consultando las fuentes'],offline:['Sin conexión a la fuente','Última lectura disponible'],waiting:['Esperando datos','Consultando las fuentes']}[m];
-  $('#network').innerHTML='<span class="state-mark '+(m==='archive'?'archive':['partial','offline','snapshot'].includes(m)?'warn':'')+'"></span><strong>'+info[0]+'</strong><span>·</span><span>'+info[1]+'</span><span class="stamp">'+icon('clock')+(current()?'Dato '+E(fullStamp(S.snapshot?.updatedAt))+' · Consulta '+E(timeLabel(S.snapshot?.checkedAt)):'Archivo de Infoelectoral')+'</span>'
+  const checkedAt=S.snapshot?.checkedAt;
+  const checkedTime=Number.isFinite(Date.parse(checkedAt))?
+    dateLabel(checkedAt,{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+  $('#network').innerHTML='<span class="state-mark '+(m==='archive'?'archive':['partial','offline','snapshot'].includes(m)?'warn':'')+'"></span><strong>'+info[0]+'</strong><span>·</span><span>'+info[1]+'</span><span class="stamp">'+icon('clock')+(current()?'Dato '+E(fullStamp(S.snapshot?.updatedAt))+' · Consulta '+E(checkedTime):'Archivo de Infoelectoral')+'</span>'
 }
 const numberHistory=new Map();
 function animateNumber(el,key,value,decimals){

@@ -98,7 +98,7 @@ function updateLiveReadout(now=Date.now()) {
   const estimated=liveValueMode==='estimated';
   const pair=estimated?projectionPair(S.area):null;
   const note=$('#value-mode-note');
-  const newNote=!estimated?'Cifras de las fuentes electorales.':
+  const newNote=!estimated?'Consulta cada '+preferences.interval+' s mientras la página está visible. Las cifras cambian al llegar un nuevo envío.':
     area().counted>=100?'Escrutinio completo. Se muestran las cifras publicadas.':
     pair?(now-pair.current.at>=projectionHorizon?'Estimación pausada a los 3 min del último envío.':'Estimación a partir de dos envíos. El reparto y los márgenes usan cifras publicadas.'):
       'Datos publicados hasta disponer de dos envíos comparables.';
