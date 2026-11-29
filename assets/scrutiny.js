@@ -28,9 +28,9 @@ function publishedSeats(a){
   if(!a||(!hasResults(a)&&current()))return null;
   return a.parties.reduce((total,p)=>total+(p.seats||0),0);
 }
-function scrutinyNumber(key,value,percentage=false){
+function scrutinyNumber(key,value,percentage=false,field=null,id=S.area,party=null){
   if(!Number.isFinite(value))return '—';
-  return '<span data-animated-value="'+value+'" data-num-key="'+E('scrutiny:'+S.date+':'+S.chamber+':'+key)+'" data-percent="'+Number(percentage)+'">'+
+  return '<span data-animated-value="'+value+'" data-num-key="'+E('scrutiny:'+S.date+':'+S.chamber+':'+key)+'" data-percent="'+Number(percentage)+'"'+trackValue(field,id,party)+'>'+
     (percentage?pfmt:nfmt).format(value)+'</span>'+(percentage?' %':'');
 }
 function scrutinyMetric(title,value,detail,ico){
@@ -38,18 +38,18 @@ function scrutinyMetric(title,value,detail,ico){
 }
 function scrutinySummary(a){
   const count=countPercent(a),seatCount=publishedSeats(a),finished=count===100;
-  const votes=scrutinyNumber(S.area+':ballots',a.voters);
+  const votes=scrutinyNumber(S.area+':ballots',a.voters,false,'voters');
   const announced=current()?a.resultUpdatedAt:null;
-  const bar='<div class="count-progress" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,count??0))+'%"></i></div>';
+  const bar='<div class="count-progress" aria-hidden="true"><i data-live-bar="1"'+trackValue('counted')+' style="width:'+Math.min(100,Math.max(0,count??0))+'%"></i></div>';
   const source=announced?'Último envío · '+fullStamp(announced):current()?'Esperando publicación de este ámbito':'Archivo de Infoelectoral';
   const ballotsBase=finished&&Number.isFinite(a.voters)?'Total de papeletas de la convocatoria':current()?'Papeletas registradas hasta este corte':'Papeletas de la convocatoria';
   const countedCensus=Number.isFinite(a.countedCensus)&&a.census>=a.countedCensus?
     '<p class="count-census">'+number(a.countedCensus)+' de '+number(a.census)+' electores censados en las mesas escrutadas</p>':'';
-  return '<div class="count-overview"><section class="count-hero"><div class="count-hero-top"><span>'+icon('ballot')+' Avance del recuento</span><span class="count-chip">'+(current()?(count==null?'Pendiente':'Provisional'):'Archivo')+'</span></div><div class="count-main">'+scrutinyNumber(S.area+':counted',count,true)+'</div>'+bar+countedCensus+'<p>'+E(source)+'</p></section>'+
+  return '<div class="count-overview"><section class="count-hero"><div class="count-hero-top"><span>'+icon('ballot')+' Avance del recuento</span><span class="count-chip">'+(current()?(count==null?'Pendiente':liveValueMode==='estimated'&&projectionPair(S.area)?'Estimación':'Provisional'):'Archivo')+'</span></div><div class="count-main">'+scrutinyNumber(S.area+':counted',count,true,'counted')+'</div>'+bar+countedCensus+'<p>'+E(source)+'</p></section>'+
     '<div class="count-metrics">'+scrutinyMetric('Papeletas escrutadas',votes,ballotsBase,'ballot')+
     scrutinyMetric('Escaños publicados',scrutinyNumber(S.area+':seats',seatCount)+' <small>/ '+number(a.seats)+'</small>',S.chamber==='senado'?'Senadores de elección directa':'Diputados del Congreso','building')+
-    scrutinyMetric('Votos válidos',scrutinyNumber(S.area+':valid',a.valid),'Incluye los votos en blanco','check')+
-    scrutinyMetric('Votos en blanco y nulos',scrutinyNumber(S.area+':blank',a.blank)+' <small>/</small> '+scrutinyNumber(S.area+':invalid',a.invalid),'Blancos / nulos','pie')+'</div></div>';
+    scrutinyMetric('Votos válidos',scrutinyNumber(S.area+':valid',a.valid,false,'valid'),'Incluye los votos en blanco','check')+
+    scrutinyMetric('Votos en blanco y nulos',scrutinyNumber(S.area+':blank',a.blank,false,'blank')+' <small>/</small> '+scrutinyNumber(S.area+':invalid',a.invalid,false,'invalid'),'Blancos / nulos','pie')+'</div></div>';
 }
 function scrutinyTable(a){
   const all=paintParties(a.parties),term=searchKey(scrutinyState.party);
@@ -69,8 +69,8 @@ function scrutinyTable(a){
   const rows=filtered.map(p=>{
     const prefix=S.area+':'+p.id, label=String(partyLabel(p));
     const full=searchKey(label)!==searchKey(p.name)?'<small>'+E(p.name)+'</small>':'';
-    const share=Number.isFinite(p.pct)?'<div class="count-party-bar" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,p.pct))+'%;background:'+p.color+'"></i></div>':'';
-    return '<tr><td><div class="count-party">'+scrutinyLogo(p)+'<div><b>'+E(label)+'</b>'+full+'</div></div></td><td>'+scrutinyNumber(prefix+':votes',p.votes)+'</td><td>'+scrutinyNumber(prefix+':share',p.pct,true)+share+'</td><td><strong>'+scrutinyNumber(prefix+':seats',p.seats)+'</strong></td></tr>';
+    const share=Number.isFinite(p.pct)?'<div class="count-party-bar" aria-hidden="true"><i data-live-bar="1"'+trackValue('pct',S.area,p.id)+' style="width:'+Math.min(100,Math.max(0,p.pct))+'%;background:'+p.color+'"></i></div>':'';
+    return '<tr><td><div class="count-party">'+scrutinyLogo(p)+'<div><b>'+E(label)+'</b>'+full+'</div></div></td><td>'+scrutinyNumber(prefix+':votes',p.votes,false,'votes',S.area,p.id)+'</td><td>'+scrutinyNumber(prefix+':share',p.pct,true,'pct',S.area,p.id)+share+'</td><td><strong>'+scrutinyNumber(prefix+':seats',p.seats)+'</strong></td></tr>';
   }).join('');
   return '<div class="table-scroll"><table class="result-table count-table"><thead><tr><th scope="col">Candidatura</th><th scope="col">'+(senate?'Marcas':'Votos')+'</th><th scope="col">'+(senate?'% de marcas':'% de voto')+'</th><th scope="col">Escaños</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     (senate&&!votesAvailable?'<p class="microcopy">Este envío publica los escaños de las candidaturas. Los votos nominales se pueden consultar en las fichas provinciales cuando se publiquen.</p>':'');
@@ -83,7 +83,7 @@ function scrutinyTerritories(){
   const rows=entries.map(([id,a])=>{
     const count=countPercent(a),p=publishedSeats(a),active=id===S.area;
     return '<tr'+(active?' class="count-active"':'')+'><td><button data-area="'+E(id)+'" data-action="count-scope" class="count-area"'+(active?' aria-current="true"':'')+'>'+icon(isProvince?'pin':'map')+E(a.name)+'</button></td>'+
-      '<td>'+scrutinyNumber(id+':row-counted',count,true)+'</td><td>'+scrutinyNumber(id+':row-ballots',a.voters)+'</td>'+
+      '<td>'+scrutinyNumber(id+':row-counted',count,true,'counted',id)+'</td><td>'+scrutinyNumber(id+':row-ballots',a.voters,false,'voters',id)+'</td>'+
       '<td>'+scrutinyNumber(id+':row-seats',p)+' <span class="secondary">/ '+number(a.seats)+'</span></td></tr>';
   }).join('');
   return '<div class="table-scroll"><table class="result-table count-table territory-count"><thead><tr><th scope="col">'+(isProvince?'Provincia':'Comunidad o ciudad')+'</th><th scope="col">Escrutinio</th><th scope="col">Papeletas</th><th scope="col">Escaños</th></tr></thead><tbody>'+rows+'</tbody></table></div>';

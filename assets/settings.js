@@ -14,9 +14,9 @@ function settingsPanel() {
     '<section class="card card-pad settings-card interval-card" aria-labelledby="interval-heading">' +
     '<div class="settings-row"><h3 id="interval-heading"><label for="refresh-interval">Frecuencia de actualización</label></h3>' +
     '<output id="refresh-value" for="refresh-interval">' + preferences.interval + ' s</output></div>' +
-    '<input type="range" id="refresh-interval" min="5" max="90" step="1" value="' + preferences.interval + '"' +
+    '<input type="range" id="refresh-interval" min="5" max="180" step="1" value="' + preferences.interval + '"' +
     ' aria-valuetext="' + preferences.interval + ' segundos" aria-describedby="interval-description">' +
-    '<div class="interval-ends" aria-hidden="true"><span>5 s</span><span>90 s</span></div>' +
+    '<div class="interval-ends" aria-hidden="true"><span>5 s</span><span>180 s</span></div>' +
     '<p class="secondary" id="interval-description">El panel consulta las fuentes con este intervalo mientras la página está visible.</p>' +
     '</section></div></section>';
 }

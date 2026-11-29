@@ -1,0 +1,16 @@
+.value-modes {display:flex;align-items:center;gap:10px 15px;flex-wrap:wrap;margin-bottom:12px}
+.value-modes[hidden] {display:none}
+.value-options.chambers {position:static;order:0;margin:0}
+[data-value-mode="estimated"][aria-pressed=true] {color:#176c70}
+[data-theme="dark"] [data-value-mode="estimated"][aria-pressed=true] {color:#a0ded7}
+.history-replay>.section-head {margin-top:12px}
+.history-replay>.toolrow {margin-bottom:10px}
+.replay-controls {margin-bottom:16px}
+.replay-buttons {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#replay-range {display:block;width:100%;min-width:0;min-height:37px;accent-color:var(--accent);cursor:pointer}
+.replay-cards .table-scroll {max-height:330px}
+.replay-cards .line-chart {margin:7px 0}
+@media (max-width:420px){
+  .value-options button {padding-inline:9px}
+  .replay-controls .soft-btn {min-height:41px}
+}

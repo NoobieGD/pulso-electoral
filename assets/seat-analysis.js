@@ -102,6 +102,10 @@ function caucusOf(party) {
   if(marks.some(mark=>mark.startsWith('FRENTEAMPLIO')||mark.startsWith('ADELANTEANDALUCIA')))return 'left';
   return 'other';
 }
+function blocGap(gap,unit){
+  if(gap==null)return '—';
+  return gap===0?'Empate · 0 '+unit:(gap>0?'Derecha':'Izquierda')+' +'+number(Math.abs(gap))+' '+unit;
+}
 
 function blocSummary(scope) {
   const all=paintParties(scope.parties);
@@ -120,12 +124,10 @@ function blocSummary(scope) {
   const [left,right]=blocs;
   const voteDelta=votesPublished?right.votes-left.votes:null;
   const seatDelta=right.seats-left.seats;
-  const comparison=(gap,unit)=>gap==null?'—':(gap===0?'Empate · 0 '+unit:
-    (gap>0?'Derecha':'Izquierda')+' +'+number(Math.abs(gap))+' '+unit);
-  const rows=blocs.map(bloc=>'<tr><th scope="row"><i class="bloc-dot '+bloc.className+'"></i>'+bloc.label+'</th><td>'+number(bloc.votes)+'</td><td>'+number(bloc.seats)+'</td></tr>').join('');
+  const rows=blocs.map(bloc=>'<tr><th scope="row"><i class="bloc-dot '+bloc.className+'"></i>'+bloc.label+'</th><td>'+trackedText(bloc.votes,bloc.key+'Votes')+'</td><td>'+number(bloc.seats)+'</td></tr>').join('');
   const names=blocs.map(bloc=>'<li><b>'+bloc.label+'</b> · '+E(bloc.names.join(', ')||'Ninguna en este envío')+'</li>').join('');
   return '<section class="card card-pad seat-blocs"><div class="card-top"><div><h2>Izquierda y derecha</h2><p class="card-sub">'+E(scopeName())+' · '+E(chamberName())+'</p></div></div>'+
-    '<div class="seat-differences"><div><small>Ventaja en escaños</small><strong>'+comparison(seatDelta,'escaños')+'</strong></div><div><small>Ventaja en '+(marks?'marcas':'votos')+'</small><strong>'+comparison(voteDelta,marks?'marcas':'votos')+'</strong></div></div>'+
+    '<div class="seat-differences"><div><small>Ventaja en escaños</small><strong>'+blocGap(seatDelta,'escaños')+'</strong></div><div><small>Ventaja en '+(marks?'marcas':'votos')+'</small><strong'+trackValue('voteGap')+'>'+blocGap(voteDelta,marks?'marcas':'votos')+'</strong></div></div>'+
     '<div class="table-scroll"><table class="result-table seat-bloc-table"><thead><tr><th scope="col">Bloque</th><th scope="col">'+(marks?'Marcas':'Votos')+'</th><th scope="col">Escaños</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     (!votesPublished?'<p class="microcopy">El envío actual incluye escaños. Las marcas agrupadas aún no figuran en la fuente.</p>':'')+
     '<details class="seat-method" id="bloc-method"><summary>Agrupación de candidaturas</summary><p>Izquierda y derecha incluyen sus espacios de centroizquierda y centroderecha. Las listas sin clasificación aquí aparecen por separado. Esta suma no equivale a un pacto.</p><ul>'+names+'</ul></details></section>';

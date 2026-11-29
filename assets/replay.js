@@ -1,0 +1,157 @@
+'use strict';
+
+const replayStorage='pulso.replay.29N.v1';
+const replayState={date:'2023-07-23',chamber:'congreso',frame:0,timer:null};
+const replayStep=5*60*1000;
+let localReplay={congreso:[],senado:[]};
+try{
+  const saved=JSON.parse(localStorage.getItem(replayStorage));
+  for(const chamber of Object.keys(localReplay)){
+    if(Array.isArray(saved?.[chamber]))localReplay[chamber]=saved[chamber];
+  }
+}catch{}
+
+function previousReplayCapture(chamber,at,source) {
+  const rows=[...(window.PULSO_REPLAY_CAPTURES?.[chamber]||[]),...localReplay[chamber]];
+  const ordered=rows.filter(p=>p.source===source&&Date.parse(p.at)<at)
+    .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  return ordered.length?{at:Date.parse(ordered[0].at),scope:ordered[0]}:null;
+}
+
+function recordLiveHistory(doc) {
+  const scope=doc.areas.ES;
+  if(!(scope?.counted>0)||!Number.isFinite(Date.parse(scope.resultUpdatedAt)))return;
+  const entries=localReplay[doc.chamber];
+  if(entries.some(entry=>entry.at===scope.resultUpdatedAt))return;
+  entries.push({at:scope.resultUpdatedAt,counted:scope.counted,voters:scope.voters,turnout:scope.turnout,
+    blank:scope.blank,invalid:scope.invalid,valid:scope.valid,
+    source:scope.resultSource||'Resultados de Interior',url:scope.resultSource==='Mapa Electoral'?
+      'https://mapaelectoral.es/elecciones/resultados-elecciones-generales-2026/':
+      'https://resultados-elecciones.rtve.es/generales/2026/'+doc.chamber+'/',
+    parties:scope.parties.map(({id,label,votes,pct,seats})=>({id,label,votes,pct,seats}))});
+  entries.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  if(entries.length>160)entries.splice(0,entries.length-160);
+  try{localStorage.setItem(replayStorage,JSON.stringify(localReplay))}catch{}
+}
+function replayData() {
+  const definition=window.ELECTION_REPLAYS?.[replayState.date];
+  if(!definition)return null;
+  const chamber=replayState.chamber;
+  const captures=replayState.date===LIVE?[
+    ...(window.PULSO_REPLAY_CAPTURES?.[chamber]||[]),...localReplay[chamber]
+  ]:[];
+  const entries=[...(chamber==='congreso'?definition.points:[]),...captures];
+  const unique=new Map(entries.map(p=>[Date.parse(p.at),p]));
+  const points=[...unique.entries()].filter(([time])=>Number.isFinite(time)).sort((a,b)=>a[0]-b[0]);
+  return {...definition,points,startMs:Date.parse(definition.start)};
+}
+function frameOf(series,frame) {
+  const cutoff=series.startMs+frame*replayStep;
+  return {cutoff,point:series.points.findLast(([at])=>at<=cutoff)?.[1]};
+}
+function maxReplayFrame(series) {
+  return Math.max(0,Math.ceil(((series.points.at(-1)?.[0]||series.startMs)-series.startMs)/replayStep));
+}
+function replayChart(series,max,frame) {
+  const W=530,H=152,L=42,T=10,R=10,B=24;
+  const x=i=>L+i*(W-L-R)/Math.max(1,max),y=p=>H-B-p*(H-B-T)/100;
+  let svg='';
+  for(const n of [0,25,50,75,100])svg+='<path d="M'+L+' '+y(n)+'H'+(W-R)+'" stroke="#dce5e4" stroke-dasharray="3 4"/><text x="'+(L-6)+'" y="'+(y(n)+4)+'" class="axis-label" text-anchor="end">'+n+' %</text>';
+  const frames=[];
+  for(let i=0;i<=max;i++){
+    const {point}=frameOf(series,i);
+    if(Number.isFinite(point?.counted))frames.push([x(i),y(point.counted)]);
+  }
+  if(frames.length)svg+='<path d="M'+frames[0].join(' ') + frames.slice(1).map(([px,py])=>'H'+px+'V'+py).join('')+'" fill="none" stroke="#078667" stroke-width="2.5"/>';
+  const current=frameOf(series,frame).point;
+  svg+='<path d="M'+x(frame)+' '+T+'V'+(H-B)+'" stroke="#8b9ca7" stroke-dasharray="4 3"/>';
+  if(Number.isFinite(current?.counted))svg+='<circle cx="'+x(frame)+'" cy="'+y(current.counted)+'" r="4" fill="#77dcbc" stroke="#087d65"/>';
+  for(const i of new Set([0,Math.floor(max/2),max]))svg+='<text x="'+x(i)+'" y="'+(H-5)+'" text-anchor="'+(i===0?'start':i===max?'end':'middle')+'" class="axis-label">'+timeLabel(new Date(series.startMs+i*replayStep).toISOString())+'</text>';
+  return '<svg class="line-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Porcentaje escrutado según los cortes documentados">'+svg+'</svg>';
+}
+function replayFrameContent(series) {
+  const max=maxReplayFrame(series);
+  const active=Math.min(max,replayState.frame);
+  const {point,cutoff}=frameOf(series,active);
+  const label=timeLabel(new Date(cutoff).toISOString());
+  const src=point?.source||series.source, url=point?.url||series.url;
+  const ps=paintParties(point?.parties||[]);
+  const hasVotes=ps.some(p=>Number.isFinite(p.votes)),hasShares=ps.some(p=>Number.isFinite(p.pct));
+  const rows=ps.map(p=>'<tr><td><div class="count-party">'+scrutinyLogo(p)+'<b>'+E(partyLabel(p))+'</b></div></td>'+
+    (hasVotes?'<td>'+number(p.votes)+'</td>':'')+(hasShares?'<td>'+pct(p.pct)+'</td>':'')+'<td>'+number(p.seats)+'</td></tr>').join('');
+  const table=rows?'<div class="table-scroll" tabindex="0" aria-label="Candidaturas en el corte"><table class="result-table"><thead><tr><th>Candidatura</th>'+
+    (hasVotes?'<th>Votos</th>':'')+(hasShares?'<th>%</th>':'')+'<th>Escaños</th></tr></thead><tbody>'+rows+'</tbody></table></div>':
+    '<div class="empty">'+(point?'Este corte recoge el porcentaje escrutado.':'Aún no hay un corte publicado a esta hora.')+'</div>';
+  return '<div class="panel-grid equal replay-cards"><section class="card card-pad"><h3>Evolución del recuento</h3>'+
+    '<div class="mini-stats">'+statItem('Hora de reproducción',label)+statItem('Escrutado',point?(point.lower?'≥ ':'')+pct(point.counted):'—')+'</div>'+
+    replayChart(series,max,active)+'<p class="microcopy">'+(point?'Último corte disponible a esta hora · '+timeLabel(point.at):'Esperando el primer corte documentado')+'</p></section>'+
+    '<section class="card card-pad"><h3>Resultados en este corte</h3><p class="card-sub">'+(point?'Cifras difundidas hasta las '+timeLabel(point.at):'Total nacional')+'</p>'+table+
+    '<p class="microcopy">'+(point?'<a href="'+safeUrl(url)+'" target="_blank" rel="noopener">'+E(src)+'</a>':'')+'</p></section></div>';
+}
+function historyPanel() {
+  const dates=[LIVE,...S.index.map(e=>e.date)];
+  const options=dates.map(d=>option(d,shortDate(d),replayState.date)).join('');
+  const cameras=option('congreso','Congreso',replayState.chamber)+option('senado','Senado',replayState.chamber);
+  const series=replayData();
+  const intro='<section class="history-replay"><div class="section-head"><div><h2>Historia del escrutinio</h2><p class="card-sub">Avanza de cinco en cinco minutos por los cortes que se conservan.</p></div></div>'+
+    '<div class="toolrow"><div class="field-group">'+field('replay-date','Elección histórica',options,'archive')+field('replay-chamber','Cámara histórica',cameras,'building')+'</div>'+
+    '<button class="soft-btn" data-replay-action="final">'+icon('bars')+(replayState.date===LIVE?'Ver directo':'Ver resultados definitivos')+'</button></div>';
+  if(!series?.points.length)return intro+'<div class="empty">Esta convocatoria o cámara no tiene cortes horarios disponibles en el archivo.</div></section>';
+  const max=maxReplayFrame(series);
+  const active=Math.min(max,replayState.frame);
+  return intro+'<div class="card card-pad replay-controls"><div class="replay-buttons"><button class="soft-btn primary" id="replay-play" data-replay-action="play">'+(replayState.timer?'Pausar':'Reproducir')+'</button>'+
+    '<button class="soft-btn" data-replay-action="back">−5 min</button><button class="soft-btn" data-replay-action="forward">+5 min</button></div>'+
+    '<input type="range" id="replay-range" min="0" max="'+max+'" step="1" value="'+active+'" aria-label="Hora del escrutinio" aria-valuetext="'+timeLabel(new Date(series.startMs+active*replayStep).toISOString())+'">'+
+    '<p class="microcopy">Cada posición conserva el último dato difundido hasta esa hora. Algunos cortes contienen solo escaños o porcentaje escrutado.</p></div>'+
+    '<div id="replay-frame">'+replayFrameContent(series)+'</div></section>';
+}
+function stopReplay() {
+  clearInterval(replayState.timer);
+  replayState.timer=null;
+  if($('#replay-play'))$('#replay-play').textContent='Reproducir';
+}
+function setReplayFrame(value) {
+  const series=replayData(),range=$('#replay-range'),host=$('#replay-frame');
+  if(!series?.points.length||!range||!host)return;
+  const max=maxReplayFrame(series);
+  replayState.frame=Math.max(0,Math.min(max,value));
+  range.value=replayState.frame;
+  range.setAttribute('aria-valuetext',timeLabel(new Date(series.startMs+replayState.frame*replayStep).toISOString()));
+  host.innerHTML=replayFrameContent(series);
+}
+document.addEventListener('input',event=>{
+  if(event.target.id!=='replay-range')return;
+  stopReplay();
+  setReplayFrame(event.target.valueAsNumber);
+});
+document.addEventListener('change',event=>{
+  if(!['replay-date','replay-chamber'].includes(event.target.id))return;
+  stopReplay();
+  if(event.target.id==='replay-date')replayState.date=event.target.value;
+  else replayState.chamber=event.target.value;
+  replayState.frame=0;
+  renderContent();
+});
+document.addEventListener('click',event=>{
+  const action=event.target.closest('[data-replay-action]')?.dataset.replayAction;
+  if(action==='final'){
+    stopReplay();
+    S.chamber=replayState.chamber;
+    S.area='ES';
+    gotoTab('resultados');
+    changeDate(replayState.date);
+  }
+  if(action==='back'||action==='forward'){
+    stopReplay();
+    setReplayFrame(replayState.frame+(action==='back'?-1:1));
+  }
+  if(action!=='play')return;
+  if(replayState.timer){stopReplay();return}
+  const max=maxReplayFrame(replayData());
+  if(replayState.frame>=max)setReplayFrame(0);
+  $('#replay-play').textContent='Pausar';
+  replayState.timer=setInterval(()=>{
+    if(S.tab!=='historia'||document.hidden||replayState.frame>=max){stopReplay();return}
+    setReplayFrame(replayState.frame+1);
+  },900);
+});

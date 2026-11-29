@@ -1,13 +1,16 @@
 'use strict';
 
 const preferences = (() => {
-  const key = 'pulso.preferences.v1';
-  const validInterval = value => Number.isInteger(value) && value >= 5 && value <= 90;
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+  const key = 'pulso.preferences.v2';
+  const validInterval = value => Number.isInteger(value) && value >= 5 && value <= 180;
+  let saved,prior;
+  try {
+    saved = JSON.parse(localStorage.getItem(key));
+    if(!saved)prior=JSON.parse(localStorage.getItem('pulso.preferences.v1'));
+  } catch {}
 
-  let theme = saved?.theme === 'dark' ? 'dark' : 'light';
-  let interval = validInterval(saved?.interval) ? saved.interval : 60;
+  let theme = (saved?.theme??prior?.theme) === 'dark' ? 'dark' : 'light';
+  let interval = validInterval(saved?.interval) ? saved.interval : 180;
 
   function applyTheme() {
     document.documentElement.dataset.theme = theme;

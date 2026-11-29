@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f4f6f8">
-  <script src="assets/preferences.js?v=20261129-5"></script>
+  <script src="assets/preferences.js?v=20261129-6"></script>
   <meta name="description" content="Sigue las elecciones generales de España del 29N, explora ambas cámaras y consulta el archivo electoral desde 1977.">
   <title>Pulso Electoral · Elecciones generales</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="preload" href="assets/fonts/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="assets/style.css?v=20261129-5">
-  <link rel="stylesheet" href="assets/scrutiny.css?v=20261129-5">
-  <link rel="stylesheet" href="assets/responsive.css?v=20261129-5">
-  <link rel="stylesheet" href="assets/settings.css?v=20261129-5">
+  <link rel="stylesheet" href="assets/style.css?v=20261129-6">
+  <link rel="stylesheet" href="assets/scrutiny.css?v=20261129-6">
+  <link rel="stylesheet" href="assets/responsive.css?v=20261129-6">
+  <link rel="stylesheet" href="assets/settings.css?v=20261129-6">
+  <link rel="stylesheet" href="assets/replay.css?v=20261129-6">
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -37,11 +38,19 @@
         <button data-tab="territorio"><i data-i="map"></i>Territorio</button>
         <button data-tab="participacion"><i data-i="activity"></i>Participación</button>
         <button data-tab="pactos"><i data-i="layers"></i>Pactos</button>
+        <button data-tab="historia"><i data-i="clock"></i>Historia</button>
         <button data-tab="ajustes"><i data-i="settings"></i>Ajustes</button>
       </nav>
       <div class="chambers" role="group" aria-label="Cámara"><button data-chamber="congreso" aria-pressed="true">Congreso</button><button data-chamber="senado" aria-pressed="false">Senado</button></div>
     </div>
     <div id="network" class="status-line"><span class="state-mark"></span><span>Cargando datos electorales…</span></div>
+    <div id="value-modes" class="value-modes" hidden>
+      <div class="chambers value-options" role="group" aria-label="Tipo de cifras">
+        <button data-value-mode="published" aria-pressed="true">Datos publicados</button>
+        <button data-value-mode="estimated" aria-pressed="false">Estimación</button>
+      </div>
+      <span id="value-mode-note" class="microcopy"></span>
+    </div>
     <section id="kpis" class="kpis" aria-label="Indicadores de la convocatoria"></section>
     <div id="settings-host" hidden></div>
     <div id="content" aria-busy="true"><div class="loading">Preparando el panel…</div></div>
@@ -50,17 +59,21 @@
   <footer><div class="wrap footer-inner"><span class="footer-brand"><img src="assets/icon.svg" alt="" width="23" height="23"> Pulso Electoral</span><span>Elecciones generales de España</span><button data-action="sources">Fuentes y metodología</button></div></footer>
   <dialog id="dialog"><div id="dialog-inner"></div></dialog>
   <div class="toast" id="toast" role="status"></div>
-  <script src="assets/icons.js?v=20261129-5"></script>
-  <script src="assets/spain-map.js?v=20261129-5"></script>
-  <script src="assets/reference-2023.js?v=20261129-5"></script>
+  <script src="assets/icons.js?v=20261129-6"></script>
+  <script src="assets/spain-map.js?v=20261129-6"></script>
+  <script src="assets/reference-2023.js?v=20261129-6"></script>
   <script src="data/history-series.js"></script>
+  <script src="data/replay-seed.js?v=20261129-6"></script>
+  <script src="data/replay-captures.js?v=20261129-6"></script>
   <script src="data/live-snapshot.js"></script>
-  <script src="assets/live-adapter.js?v=20261129-5"></script>
-  <script src="assets/charts.js?v=20261129-5"></script>
-  <script src="assets/app.js?v=20261129-5"></script>
-  <script src="assets/views.js?v=20261129-5"></script>
-  <script src="assets/scrutiny.js?v=20261129-5"></script>
-  <script src="assets/settings.js?v=20261129-5"></script>
-  <script src="assets/seat-analysis.js?v=20261129-5"></script>
-  <script src="assets/events.js?v=20261129-5"></script>
+  <script src="assets/live-adapter.js?v=20261129-6"></script>
+  <script src="assets/charts.js?v=20261129-6"></script>
+  <script src="assets/app.js?v=20261129-6"></script>
+  <script src="assets/views.js?v=20261129-6"></script>
+  <script src="assets/scrutiny.js?v=20261129-6"></script>
+  <script src="assets/settings.js?v=20261129-6"></script>
+  <script src="assets/seat-analysis.js?v=20261129-6"></script>
+  <script src="assets/replay.js?v=20261129-6"></script>
+  <script src="assets/live-values.js?v=20261129-6"></script>
+  <script src="assets/events.js?v=20261129-6"></script>
 </body></html>

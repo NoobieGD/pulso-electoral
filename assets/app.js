@@ -87,7 +87,7 @@ async function loadSelection(){
     const [doc,ref]=await Promise.all([current()?Promise.resolve(null):archive(date,chamber),prev?archive(prev,chamber):Promise.resolve(null)]);
     if(token!==S.viewToken)return;
     S.ref=ref;
-    if(current()){S.snapshot=liveCache[chamber]||chooseStored(chamber);S.mode=S.snapshot?'snapshot':'waiting';S.doc=liveDoc(S.snapshot)}
+    if(current()){S.snapshot=liveCache[chamber]||chooseStored(chamber);S.mode=S.snapshot?'snapshot':'waiting';S.doc=liveDoc(S.snapshot);rememberPublished(S.doc)}
     else {S.doc=doc;S.snapshot=null;S.mode='archive'}
     if(!S.doc.areas[S.area]&&!S.ref?.areas[S.area])S.area='ES';
     render(true);
@@ -107,6 +107,7 @@ async function refresh(manual=false){
     if(token!==S.refreshToken||!current()||ch!==S.chamber)return;
     if(!snap?.national)throw Error('Lectura incompleta');
     S.snapshot=liveCache[ch]=snap;S.doc=liveDoc(snap);S.mode=snap.partial?'partial':'live';
+    rememberPublished(S.doc);
     try{localStorage.setItem('pulso.29N.v1.'+ch,JSON.stringify(snap))}catch{}
     render();if(manual)showToast(snap.partial?'Lectura parcial actualizada':'Consulta completada')
   }catch(err){if(token!==S.refreshToken)return;S.mode='offline';render();if(manual)showToast('Fuente sin conexión. Se conserva la última lectura.')}
@@ -122,7 +123,7 @@ function animateNumber(el,key,value,decimals){
   if(!Number.isFinite(value)){el.textContent='—';numberHistory.delete(key);return}
   const old=numberHistory.get(key);numberHistory.set(key,value);
   const fmt=decimals?pfmt:nfmt;
-  if(old==null||old===value||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmt.format(value);return}
+  if(old==null||old===value||(liveValueMode==='estimated'&&el.dataset.liveField)||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmt.format(value);return}
   const start=performance.now(),duration=650;
   function run(t){if(!el.isConnected)return;const f=Math.min(1,(t-start)/duration);el.textContent=fmt.format(decimals?old+(value-old)*(1-Math.pow(1-f,3)):Math.round(old+(value-old)*(1-Math.pow(1-f,3))));if(f<1)requestAnimationFrame(run)}requestAnimationFrame(run)
 }
@@ -136,7 +137,15 @@ function renderKpis(){
     {label:'Escrutinio',v:counted,unit:'%',icon:'pie',color:'#ab753b',tint:'#fcf0df',foot:isLive?counted>0?'Recuento provisional':'Pendiente de recuento':'Recuento histórico cerrado'}
   ];
   $('#kpis').innerHTML=data.map((x,i)=>'<article class="kpi" style="--tile:'+x.color+';--tint:'+x.tint+'"><div class="kpi-label"><span class="icon-tile">'+icon(x.icon)+'</span>'+x.label+'</div><div class="kpi-value"><span id="value'+i+'"></span>'+(x.unit&&Number.isFinite(x.v)?'<span class="unit">'+x.unit+'</span>':'')+'</div><div class="kpi-foot">'+x.foot+'</div></article>').join('');
-  data.forEach((v,i)=>animateNumber($('#value'+i),v.label,v.v,!!v.unit))
+  data.forEach((v,i)=>{
+    const node=$('#value'+i);
+    if(isLive&&Number.isFinite(v.v)&&(i===0||i===3)&&(i===3||a.counted>0)){
+      node.dataset.liveField=i===0?'turnout':'counted';
+      node.dataset.liveArea=S.area;
+      node.dataset.percent='1';
+    }
+    animateNumber(node,v.label,v.v,!!v.unit);
+  })
 }
 function changeDate(date){
   if(date!==LIVE&&!S.index.some(e=>e.date===date))return;
@@ -148,14 +157,19 @@ function render(animate=false){
   document.querySelectorAll('[data-chamber]').forEach(el=>el.setAttribute('aria-pressed',String(S.chamber===el.dataset.chamber)));
   renderNavigation();
   renderStatus();
-  if(S.tab!=='ajustes'){renderKpis();renderContent(animate)}
+  if(S.tab!=='ajustes'){
+    if(S.tab!=='historia')renderKpis();
+    renderContent(animate);
+  }
+  updateLiveReadout();
   document.title=chamberName()+' '+yearPic(S.date)+' · '+a.name+' | Pulso Electoral'
 }
 function renderNavigation(){
   const settingsOpen=S.tab==='ajustes';
   $('#settings-host').hidden=!settingsOpen;
   $('#content').hidden=settingsOpen;
-  $('#kpis').hidden=settingsOpen;
+  $('#kpis').hidden=settingsOpen||S.tab==='historia';
+  showValueModes();
   for(const button of document.querySelectorAll('[data-tab]')){
     const selected=button.dataset.tab===S.tab;
     button.classList.toggle('selected',selected);
@@ -176,6 +190,7 @@ function renderContent(animate=false){
   if(S.tab==='territorio')el.innerHTML=territoryPanel();
   if(S.tab==='participacion')el.innerHTML=participationPanel();
   if(S.tab==='pactos')el.innerHTML=pactPanel();
+  if(S.tab==='historia')el.innerHTML=historyPanel();
   for(const detailId of openDetails){
     const detail=document.getElementById(detailId);
     if(detail)detail.open=true;
@@ -196,7 +211,9 @@ function renderContent(animate=false){
   el.querySelectorAll('[data-animated-value]').forEach(node=>animateNumber(node,node.dataset.numKey,Number(node.dataset.animatedValue),node.dataset.percent==='1')); el.setAttribute('aria-busy','false');if(animate){el.classList.remove('enter');void el.offsetWidth;el.classList.add('enter')}
 }
 function gotoTab(tab){
-  if(!['resumen','resultados','escrutinio','territorio','participacion','pactos','ajustes'].includes(tab))return;S.tab=tab;
+  if(!['resumen','resultados','escrutinio','territorio','participacion','pactos','ajustes','historia'].includes(tab))return;
+  if(S.tab==='historia'&&tab!=='historia')stopReplay();
+  S.tab=tab;
   if(location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);
   if(S.doc)render(true);else renderNavigation();
 }

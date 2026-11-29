@@ -11,7 +11,9 @@ Sube **el contenido de esta carpeta** a la raíz de tu repositorio. En **Setting
 - Cambia entre Congreso y Senado, selecciona una convocatoria y abre las pestañas de resultados, territorio, participación o pactos.
 - El mapa permite abrir fichas provinciales. En las provincias del Congreso de 2026 puedes consultar los municipios. La pestaña de resultados incluye búsqueda, ordenación y descarga CSV.
 - **Escrutinio** reúne las papeletas contabilizadas, el porcentaje de recuento, los escaños publicados y el voto de cada candidatura. La tabla territorial abre las fichas nacionales, autonómicas y provinciales. Los resultados de 2026 aparecen en cuanto la fuente los publica. [Créditos de los logotipos](assets/logos/README.md)
-- En **Ajustes** puedes elegir el tema claro u oscuro y consultar las fuentes cada 5 a 90 segundos. El intervalo inicial es de 60 segundos y las consultas automáticas se ejecutan mientras la web está visible. La cabecera distingue la fecha del dato de la hora de consulta. Cuando falta conexión, conserva la última lectura. El reparto de referencia anterior al escrutinio lleva la etiqueta de 2023.
+- En **Ajustes** puedes elegir el tema claro u oscuro y consultar las fuentes cada 5 a 180 segundos. El intervalo inicial es de tres minutos. Cuando falta conexión se conserva la última lectura.
+- **Estimación** actualiza cada segundo las cifras con dos envíos comparables. Prolonga su ritmo hasta tres minutos después del último envío. Los escaños y el cálculo de márgenes usan el último recuento publicado.
+- **Historia** recorre el recuento nacional en pasos de cinco minutos. Usa cortes documentados de 2026, julio de 2023 y ambas generales de 2019. Las convocatorias con menos cobertura conservan su ficha definitiva en el archivo electoral. El navegador guarda los cortes de 2026 que recibe durante la consulta.
 - La estimación de participación extrapola el ritmo entre los últimos cortes hasta la hora de consulta. Es una aproximación al voto presencial. La pestaña de participación y el apartado de metodología explican los límites y denominadores.
 
 ## Datos y mantenimiento

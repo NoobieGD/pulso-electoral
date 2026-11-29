@@ -57,7 +57,7 @@ document.addEventListener('change',ev=>{
   if(el.id==='town'){S.municipalId=el.value;renderContent()}
   if(el.hasAttribute('data-pact')){if(el.checked)S.pacts.add(el.dataset.pact);else S.pacts.delete(el.dataset.pact);renderContent();document.querySelector('[data-pact="'+CSS.escape(el.dataset.pact)+'"]')?.focus({preventScroll:true})}
 });
-document.addEventListener('input',ev=>{if(ev.target.id==='party-search'){S.search=ev.target.value;const {a,fallback}=displayedArea();$('#result-table').innerHTML=tableMarkup(paintParties(a.parties),{comparison:fallback?null:refArea()})}});
+document.addEventListener('input',ev=>{if(ev.target.id==='party-search'){S.search=ev.target.value;const {a,fallback}=displayedArea();$('#result-table').innerHTML=tableMarkup(paintParties(a.parties),{comparison:fallback?null:refArea(),tracking:!fallback});updateLiveReadout()}});
 function showMapTip(e){const p=e.target.closest?.('[data-map-tip]'),tip=$('#map-tip');if(p&&tip)tip.textContent=p.dataset.mapTip}
 document.addEventListener('pointerover',showMapTip);document.addEventListener('focusin',showMapTip);
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[data-province]')){ev.preventDefault();ev.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
