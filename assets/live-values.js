@@ -2,7 +2,12 @@
 
 const projectionHorizon=180000;
 const projectionSamples=new Map();
+const estimatedRefreshInterval=10;
 let liveValueMode='published';
+
+function activeRefreshInterval(){
+  return liveValueMode==='estimated'?estimatedRefreshInterval:preferences.interval;
+}
 
 function rememberPublished(doc) {
   let areas=projectionSamples.get(doc.chamber);
@@ -15,7 +20,7 @@ function rememberPublished(doc) {
     const sameSource=!stored?.current.scope.resultSource||!scope.resultSource||stored.current.scope.resultSource===scope.resultSource;
     const prior=(sameSource?stored?.current:null)||
       (id==='ES'?previousReplayCapture(doc.chamber,at,scope.resultSource):null);
-    areas.set(id,{current:{at,scope},previous:prior});
+    areas.set(id,{current:{at,scope},previous:prior,older:sameSource?stored?.previous:null});
   }
   recordLiveHistory(doc);
 }
@@ -28,17 +33,25 @@ function projectionPair(id) {
 }
 
 function projectArea(pair,now) {
-  const {current,previous}=pair;
+  const {current,previous,older}=pair;
   const next=current.scope,old=previous.scope;
   const elapsed=Math.min(projectionHorizon,Math.max(0,now-current.at));
-  const ratio=elapsed/(current.at-previous.at);
-  const project=(a,b,limit=Infinity)=>Number.isFinite(a)&&Number.isFinite(b)?
-    Math.max(0,Math.min(limit,a+(a-b)*ratio)):a;
-  const accumulating=(a,b)=>Number.isFinite(a)?Math.round(Math.max(a,project(a,b))):a;
-  const values={counted:Math.max(next.counted,project(next.counted,old.counted,100)),
-    turnout:project(next.turnout,old.turnout,100),voters:accumulating(next.voters,old.voters),
-    valid:accumulating(next.valid,old.valid),blank:accumulating(next.blank,old.blank),
-    invalid:accumulating(next.invalid,old.invalid)};
+  const duration=current.at-previous.at;
+  const priorDuration=older?previous.at-older.at:0;
+  const recent=priorDuration>=1000&&current.at-older.at<=projectionHorizon?older.scope:null;
+  function project(a,b,c,limit=Infinity){
+    if(!Number.isFinite(a)||!Number.isFinite(b))return a;
+    const latestRate=(a-b)/duration;
+    const earlierRate=recent&&Number.isFinite(c)?(b-c)/priorDuration:latestRate;
+    // The last interval leads. An earlier rate cannot prolong a stall or reverse a new trend.
+    const rate=latestRate*earlierRate>0?latestRate*.75+earlierRate*.25:latestRate;
+    return Math.max(0,Math.min(limit,a+rate*elapsed));
+  }
+  const accumulating=(a,b,c)=>Number.isFinite(a)?Math.round(Math.max(a,project(a,b,c))):a;
+  const values={counted:Math.max(next.counted,project(next.counted,old.counted,recent?.counted,100)),
+    turnout:project(next.turnout,old.turnout,recent?.turnout,100),voters:accumulating(next.voters,old.voters,recent?.voters),
+    valid:accumulating(next.valid,old.valid,recent?.valid),blank:accumulating(next.blank,old.blank,recent?.blank),
+    invalid:accumulating(next.invalid,old.invalid,recent?.invalid)};
   if(Number.isFinite(next.census)&&next.census>=next.voters&&Number.isFinite(values.voters))values.voters=Math.min(values.voters,next.census);
   if(Number.isFinite(values.voters)&&Number.isFinite(values.invalid)&&Number.isFinite(next.valid)){
     values.invalid=Math.min(values.invalid,values.voters);
@@ -46,9 +59,10 @@ function projectArea(pair,now) {
   }
   if(Number.isFinite(values.valid)&&Number.isFinite(values.blank))values.blank=Math.min(values.blank,values.valid);
   const oldParties=new Map(old.parties.map(p=>[nameKey(p),p]));
+  const earlierParties=new Map((recent?.parties||[]).map(p=>[nameKey(p),p]));
   const parties=next.parties.map(p=>{
-    const before=oldParties.get(nameKey(p));
-    return {...p,votes:accumulating(p.votes,before?.votes)};
+    const key=nameKey(p);
+    return {...p,votes:accumulating(p.votes,oldParties.get(key)?.votes,earlierParties.get(key)?.votes)};
   });
   const sum=parties.reduce((n,p)=>n+(p.votes||0),0);
   const previousList=next.parties.reduce((n,p)=>n+(p.votes||0),0);
@@ -98,10 +112,12 @@ function updateLiveReadout(now=Date.now()) {
   const estimated=liveValueMode==='estimated';
   const pair=estimated?projectionPair(S.area):null;
   const note=$('#value-mode-note');
-  const newNote=!estimated?'Consulta cada '+preferences.interval+' s mientras la página está visible. Las cifras cambian al llegar un nuevo envío.':
+  const estimateStatus=
     area().counted>=100?'Escrutinio completo. Se muestran las cifras publicadas.':
-    pair?(now-pair.current.at>=projectionHorizon?'Estimación pausada a los 3 min del último envío.':'Estimación a partir de dos envíos. El reparto y los márgenes usan cifras publicadas.'):
+    pair?(now-pair.current.at>=projectionHorizon?'Estimación pausada a los 3 min del último envío.':'Cada nuevo envío reajusta el cálculo. El reparto y los márgenes usan cifras publicadas.'):
       'Datos publicados hasta disponer de dos envíos comparables.';
+  const newNote=estimated?'Consulta fija cada '+estimatedRefreshInterval+' s. '+estimateStatus:
+    'Consulta cada '+preferences.interval+' s mientras la página está visible. Las cifras cambian al llegar un nuevo envío.';
   if(note.textContent!==newNote)note.textContent=newNote;
   if(!estimated)return;
   const scopes=new Map();
@@ -132,5 +148,6 @@ document.addEventListener('click',event=>{
   if(!button||button.dataset.valueMode===liveValueMode)return;
   liveValueMode=button.dataset.valueMode;
   if(S.doc)render();
+  scheduleAutoRefresh();
 });
 setInterval(()=>{if(liveValueMode==='estimated')updateLiveReadout()},1000);

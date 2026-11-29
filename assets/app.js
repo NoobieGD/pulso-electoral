@@ -115,7 +115,7 @@ async function refresh(manual=false){
 }
 function renderStatus(){
   const m=S.mode;
-  const info={archive:['Archivo histórico','Resultados de la convocatoria'],live:['Seguimiento en vivo','Consulta automática cada '+preferences.interval+' s'],partial:['Cobertura parcial','Se conservan las últimas cifras disponibles'],snapshot:['Última lectura guardada','Consultando las fuentes'],offline:['Sin conexión a la fuente','Última lectura disponible'],waiting:['Esperando datos','Consultando las fuentes']}[m];
+  const info={archive:['Archivo histórico','Resultados de la convocatoria'],live:['Seguimiento en vivo','Consulta automática cada '+activeRefreshInterval()+' s'],partial:['Cobertura parcial','Se conservan las últimas cifras disponibles'],snapshot:['Última lectura guardada','Consultando las fuentes'],offline:['Sin conexión a la fuente','Última lectura disponible'],waiting:['Esperando datos','Consultando las fuentes']}[m];
   const checkedAt=S.snapshot?.checkedAt;
   const checkedTime=Number.isFinite(Date.parse(checkedAt))?
     dateLabel(checkedAt,{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';

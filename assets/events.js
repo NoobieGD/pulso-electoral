@@ -71,7 +71,7 @@ function scheduleAutoRefresh(){
   cancelAutoRefresh();
   if(document.hidden||!current()||S.doc?.date!==S.date||S.doc.chamber!==S.chamber||S.loading)return;
   const elapsed=Date.now()-(S.lastRefreshAt??0);
-  autoRefreshTimer=setTimeout(runAutoRefresh,Math.max(0,preferences.interval*1000-elapsed));
+  autoRefreshTimer=setTimeout(runAutoRefresh,Math.max(0,activeRefreshInterval()*1000-elapsed));
 }
 async function runAutoRefresh(){
   if(document.hidden||!current()||S.doc?.date!==S.date||S.doc.chamber!==S.chamber||S.loading)return;

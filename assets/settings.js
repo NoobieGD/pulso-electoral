@@ -17,7 +17,7 @@ function settingsPanel() {
     '<input type="range" id="refresh-interval" min="5" max="180" step="1" value="' + preferences.interval + '"' +
     ' aria-valuetext="' + preferences.interval + ' segundos" aria-describedby="interval-description">' +
     '<div class="interval-ends" aria-hidden="true"><span>5 s</span><span>180 s</span></div>' +
-    '<p class="secondary" id="interval-description">El panel consulta las fuentes con este intervalo mientras la página está visible.</p>' +
+    '<p class="secondary" id="interval-description">Este intervalo se aplica a Datos publicados. En Estimación, la consulta es fija cada 10 segundos.</p>' +
     '</section></div></section>';
 }
 
