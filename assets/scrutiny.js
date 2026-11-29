@@ -44,7 +44,7 @@ function scrutinySummary(a){
   const source=announced?'Último envío · '+fullStamp(announced):current()?'Esperando publicación de este ámbito':'Archivo de Infoelectoral';
   const ballotsBase=finished&&Number.isFinite(a.voters)?'Total de papeletas de la convocatoria':current()?'Papeletas registradas hasta este corte':'Papeletas de la convocatoria';
   const countedCensus=Number.isFinite(a.countedCensus)&&a.census>=a.countedCensus?
-    '<p class="count-census">'+number(a.countedCensus)+' de '+number(a.census)+' electores censados en las mesas escrutadas</p>':'';
+    '<p class="count-census">'+trackedText(a.countedCensus,'countedCensus')+' de '+number(a.census)+' electores censados en las mesas escrutadas</p>':'';
   return '<div class="count-overview"><section class="count-hero"><div class="count-hero-top"><span>'+icon('ballot')+' Avance del recuento</span><span class="count-chip">'+(current()?(count==null?'Pendiente':liveValueMode==='estimated'&&projectionPair(S.area)?'Estimación':'Provisional'):'Archivo')+'</span></div><div class="count-main">'+scrutinyNumber(S.area+':counted',count,true,'counted')+'</div>'+bar+countedCensus+'<p>'+E(source)+'</p></section>'+
     '<div class="count-metrics">'+scrutinyMetric('Papeletas escrutadas',votes,ballotsBase,'ballot')+
     scrutinyMetric('Escaños publicados',scrutinyNumber(S.area+':seats',seatCount)+' <small>/ '+number(a.seats)+'</small>',S.chamber==='senado'?'Senadores de elección directa':'Diputados del Congreso','building')+
@@ -70,7 +70,7 @@ function scrutinyTable(a){
     const prefix=S.area+':'+p.id, label=String(partyLabel(p));
     const full=searchKey(label)!==searchKey(p.name)?'<small>'+E(p.name)+'</small>':'';
     const share=Number.isFinite(p.pct)?'<div class="count-party-bar" aria-hidden="true"><i data-live-bar="1"'+trackValue('pct',S.area,p.id)+' style="width:'+Math.min(100,Math.max(0,p.pct))+'%;background:'+p.color+'"></i></div>':'';
-    return '<tr><td><div class="count-party">'+scrutinyLogo(p)+'<div><b>'+E(label)+'</b>'+full+'</div></div></td><td>'+scrutinyNumber(prefix+':votes',p.votes,false,'votes',S.area,p.id)+'</td><td>'+scrutinyNumber(prefix+':share',p.pct,true,'pct',S.area,p.id)+share+'</td><td><strong>'+scrutinyNumber(prefix+':seats',p.seats)+'</strong></td></tr>';
+    return '<tr><td><div class="count-party">'+scrutinyLogo(p)+'<div><b>'+E(label)+'</b>'+full+'</div></div></td><td>'+scrutinyNumber(prefix+':votes',p.votes,false,'votes',S.area,p.id)+'</td><td>'+scrutinyNumber(prefix+':share',p.pct,true,'pct',S.area,p.id)+share+'</td><td><strong>'+scrutinyNumber(prefix+':seats',p.seats,false,'seats',S.area,p.id)+'</strong></td></tr>';
   }).join('');
   return '<div class="table-scroll"><table class="result-table count-table"><thead><tr><th scope="col">Candidatura</th><th scope="col">'+(senate?'Marcas':'Votos')+'</th><th scope="col">'+(senate?'% de marcas':'% de voto')+'</th><th scope="col">Escaños</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     (senate&&!votesAvailable?'<p class="microcopy">Este envío publica los escaños de las candidaturas. Los votos nominales se pueden consultar en las fichas provinciales cuando se publiquen.</p>':'');
@@ -101,7 +101,8 @@ function scrutinyPanel(){
     '<button class="soft-btn" data-action="csv" '+(!hasResults(a)?'disabled':'')+'>'+icon('download')+' Descargar CSV</button></div></div>'+
     scrutinySummary(a)+'<div class="count-grid count-results">'+chamberCard()+'<section class="card card-pad"><div class="card-top"><div><h2>Recuento por candidatura</h2><p class="card-sub">'+E(scopeName())+' · '+E(chamberName())+'</p></div></div>'+
     '<div class="table-tools">'+scrutinySearch('count-party-search','Buscar candidatura',scrutinyState.party)+field('count-order','Orden del recuento',orderOptions,'bars')+'</div>'+
-    '<div id="count-party-table">'+scrutinyTable(a)+'</div></section></div>'+
+    '<div id="count-party-table">'+scrutinyTable(a)+'</div>'+
+    (current()&&liveValueMode==='estimated'?'<p class="microcopy" id="seat-forecast-coverage"></p>':'')+'</section></div>'+
     '<div class="seat-insights">'+seatMarginPanel()+blocSummary(a)+'</div>'+
     '<section class="card card-pad count-territories sect-gap"><div class="card-top"><div><h2>Desglose territorial</h2><p class="card-sub">Selecciona un territorio para abrir su recuento.</p></div></div>'+
     '<div class="table-tools">'+scrutinySearch('count-territory-search','Buscar territorio',scrutinyState.territory)+field('count-group','Nivel territorial',groups)+'</div>'+

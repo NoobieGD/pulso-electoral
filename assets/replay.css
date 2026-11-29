@@ -10,6 +10,9 @@
 #replay-range {display:block;width:100%;min-width:0;min-height:37px;accent-color:var(--accent);cursor:pointer}
 .replay-cards .table-scroll {max-height:330px}
 .replay-cards .line-chart {margin:7px 0}
+.replay-toggle {margin:10px 0}
+.pact-estimate {margin-top:16px;padding:12px;border:1px dashed var(--accent);border-radius:9px}
+.pact-estimate>strong {font-size:1.25rem;display:block;margin:3px 0}
 @media (max-width:420px){
   .value-options button {padding-inline:9px}
   .replay-controls .soft-btn {min-height:41px}

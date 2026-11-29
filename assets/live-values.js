@@ -51,18 +51,27 @@ function projectArea(pair,now) {
   const values={counted:Math.max(next.counted,project(next.counted,old.counted,recent?.counted,100)),
     turnout:project(next.turnout,old.turnout,recent?.turnout,100),voters:accumulating(next.voters,old.voters,recent?.voters),
     valid:accumulating(next.valid,old.valid,recent?.valid),blank:accumulating(next.blank,old.blank,recent?.blank),
-    invalid:accumulating(next.invalid,old.invalid,recent?.invalid)};
+    invalid:accumulating(next.invalid,old.invalid,recent?.invalid),
+    countedCensus:accumulating(next.countedCensus,old.countedCensus,recent?.countedCensus)};
+  const estimatedFields=new Set(Object.keys(values).filter(field=>Number.isFinite(next[field])&&Number.isFinite(old[field])));
   if(Number.isFinite(next.census)&&next.census>=next.voters&&Number.isFinite(values.voters))values.voters=Math.min(values.voters,next.census);
   if(Number.isFinite(values.voters)&&Number.isFinite(values.invalid)&&Number.isFinite(next.valid)){
     values.invalid=Math.min(values.invalid,values.voters);
     values.valid=values.voters-values.invalid;
+    if(estimatedFields.has('voters')&&estimatedFields.has('invalid'))estimatedFields.add('valid');
+  }
+  if(Number.isFinite(values.turnout)){values.abstention=100-values.turnout;if(estimatedFields.has('turnout'))estimatedFields.add('abstention')}
+  if(values.voters>0&&Number.isFinite(values.invalid)){
+    values.nullShare=100*values.invalid/values.voters;
+    if(estimatedFields.has('voters')&&estimatedFields.has('invalid'))estimatedFields.add('nullShare');
   }
   if(Number.isFinite(values.valid)&&Number.isFinite(values.blank))values.blank=Math.min(values.blank,values.valid);
   const oldParties=new Map(old.parties.map(p=>[nameKey(p),p]));
   const earlierParties=new Map((recent?.parties||[]).map(p=>[nameKey(p),p]));
   const parties=next.parties.map(p=>{
     const key=nameKey(p);
-    return {...p,votes:accumulating(p.votes,oldParties.get(key)?.votes,earlierParties.get(key)?.votes)};
+    const prior=oldParties.get(key)?.votes;
+    return {...p,estimatedVotes:Number.isFinite(p.votes)&&Number.isFinite(prior),votes:accumulating(p.votes,prior,earlierParties.get(key)?.votes)};
   });
   const sum=parties.reduce((n,p)=>n+(p.votes||0),0);
   const previousList=next.parties.reduce((n,p)=>n+(p.votes||0),0);
@@ -79,15 +88,71 @@ function projectArea(pair,now) {
   for(const [i,p] of parties.entries()){
     const base=next.parties[i];
     if(!Number.isFinite(base.pct)||!Number.isFinite(p.votes)||!elapsed)continue;
-    if(values.valid>=realSum&&values.valid>0)p.pct=100*p.votes/values.valid;
-    else if(base.votes>0&&previousList>0&&realSum>0)p.pct=Math.min(100,base.pct*(p.votes/base.votes)*(previousList/realSum));
+    if(values.valid>=realSum&&values.valid>0){p.pct=100*p.votes/values.valid;p.estimatedPct=p.estimatedVotes||estimatedFields.has('valid')}
+    else if(base.votes>0&&previousList>0&&realSum>0){p.pct=Math.min(100,base.pct*(p.votes/base.votes)*(previousList/realSum));p.estimatedPct=p.estimatedVotes}
   }
   if(parties.length&&parties.every(p=>Number.isFinite(p.votes))){
     const totals={left:0,right:0,other:0};
     for(const p of parties)totals[caucusOf(p)]+=p.votes;
     Object.assign(values,{leftVotes:totals.left,rightVotes:totals.right,otherVotes:totals.other,voteGap:totals.right-totals.left});
+    if(parties.some(p=>p.estimatedVotes))for(const field of ['leftVotes','rightVotes','otherVotes','voteGap'])estimatedFields.add(field);
   }
-  return {values,parties:new Map(parties.map(p=>[String(p.id),p]))};
+  return {values,estimatedFields,parties:new Map(parties.map(p=>[String(p.id),p]))};
+}
+
+function provincialSeatForecast(id,model){
+  const scope=S.doc.areas[id];
+  const parties=[...model.parties.values()].map(p=>({...p,id:String(p.id)}));
+  if(!scope.seats||parties.some(p=>!Number.isFinite(p.votes))||
+      scope.parties.reduce((n,p)=>n+(p.seats||0),0)!==scope.seats)return null;
+  const threshold=['PR51','PR52'].includes(id)?0:3;
+  const base=validVoteBounds(scope,scope.parties);
+  if(threshold&&!base)return null;
+  const listed=parties.reduce((n,p)=>n+p.votes,0);
+  const published=scope.parties.reduce((n,p)=>n+p.votes,0);
+  const results=(base||[published,published]).map(valid=>{
+    const estimatedValid=model.estimatedFields.has('valid')?model.values.valid:
+      listed+Math.max(0,valid-published);
+    const winners=electionSeats(parties,scope.seats,Math.max(listed,estimatedValid),threshold);
+    if(winners.length!==scope.seats)return null;
+    const counts=new Map(parties.map(p=>[p.id,0]));
+    for(const {party} of winners)counts.set(party.id,counts.get(party.id)+1);
+    return counts;
+  });
+  if(!results.every(Boolean)||parties.some(p=>results[0].get(p.id)!==results[1].get(p.id)))return null;
+  return results[0];
+}
+function seatForecast(id,modelAt){
+  if(S.chamber!=='congreso')return null;
+  const scope=S.doc?.areas[id];
+  if(!scope?.parties?.length)return null;
+  if(id.startsWith('PR')){
+    const model=modelAt(id);
+    const seats=model&&provincialSeatForecast(id,model);
+    return seats?{seats,covered:1,total:1}:null;
+  }
+  const provinces=(window.ELECTION_MAP?.provinces||[]).filter(p=>id==='ES'||id==='CA'+p.ccaa);
+  const seats=new Map(scope.parties.map(p=>[String(p.id),p.seats||0]));
+  const idsByLabel=new Map(scope.parties.map(p=>[nameKey(p),String(p.id)]));
+  let covered=0;
+  for(const p of provinces){
+    const key='PR'+p.id,model=modelAt(key);
+    const forecast=model&&provincialSeatForecast(key,model);
+    if(!forecast)continue;
+    const changes=new Map();
+    let usable=true;
+    for(const party of S.doc.areas[key].parties){
+      const delta=forecast.get(String(party.id))-(party.seats||0);
+      if(!delta)continue;
+      const group=seats.has(String(party.id))?String(party.id):idsByLabel.get(nameKey(party));
+      if(group==null){usable=false;break}
+      changes.set(group,(changes.get(group)||0)+delta);
+    }
+    if(!usable||[...changes].some(([group,delta])=>seats.get(group)+delta<0))continue;
+    for(const [group,delta] of changes)seats.set(group,seats.get(group)+delta);
+    covered++;
+  }
+  return covered?{seats,covered,total:provinces.length}:null;
 }
 
 function trackValue(field,id=S.area,party=null) {
@@ -114,33 +179,77 @@ function updateLiveReadout(now=Date.now()) {
   const note=$('#value-mode-note');
   const estimateStatus=
     area().counted>=100?'Escrutinio completo. Se muestran las cifras publicadas.':
-    pair?(now-pair.current.at>=projectionHorizon?'Estimación pausada a los 3 min del último envío.':'Cada nuevo envío reajusta el cálculo. El reparto y los márgenes usan cifras publicadas.'):
+    pair?(now-pair.current.at>=projectionHorizon?'Estimación pausada a los 3 min del último envío.':'Cada nuevo envío reajusta el cálculo. Los márgenes se basan en los votos publicados.'):
       'Datos publicados hasta disponer de dos envíos comparables.';
-  const newNote=estimated?'Consulta fija cada '+estimatedRefreshInterval+' s. '+estimateStatus:
+  const newNote=estimated?'Cada '+estimatedRefreshInterval+' s · ≈ estimado · Sin símbolo: publicado. '+estimateStatus:
     'Consulta cada '+preferences.interval+' s mientras la página está visible. Las cifras cambian al llegar un nuevo envío.';
   if(note.textContent!==newNote)note.textContent=newNote;
   if(!estimated)return;
   const scopes=new Map();
-  for(const node of document.querySelectorAll('[data-live-field]')){
-    const {liveArea:id,liveParty:party,liveField:field}=node.dataset;
+  function modelAt(id){
     if(!scopes.has(id)){
       const entry=projectionPair(id);
       scopes.set(id,entry?projectArea(entry,now):null);
     }
-    const model=scopes.get(id);
+    return scopes.get(id);
+  }
+  const forecasts=new Map();
+  function forecastAt(id){
+    if(!forecasts.has(id))forecasts.set(id,seatForecast(id,modelAt));
+    return forecasts.get(id);
+  }
+  for(const node of document.querySelectorAll('[data-live-field]')){
+    const {liveArea:id,liveParty:party,liveField:field}=node.dataset;
+    const model=modelAt(id);
+    if(field==='seats'&&party!=null){
+      const value=forecastAt(id)?.seats.get(party);
+      const published=S.doc?.areas[id]?.parties.find(p=>String(p.id)===party)?.seats;
+      const label=Number.isFinite(value)?'≈ '+number(value):number(published);
+      if(node.textContent!==label)node.textContent=label;
+      continue;
+    }
     if(!model)continue;
-    const value=party==null?model.values[field]:model.parties.get(party)?.[field];
-    if(!Number.isFinite(value))continue;
+    const row=party==null?null:model.parties.get(party);
+    const value=row?row[field]:model.values[field];
+    const isEstimate=row?(field==='votes'?row.estimatedVotes:row.estimatedPct):model.estimatedFields.has(field);
+    if(!Number.isFinite(value)||!isEstimate)continue;
+    if(node.dataset.mapEstimate){
+      const scope=S.doc.areas[id],v=mapStat({...scope,turnout:value});
+      const label=node.dataset.mapEstimate+' · ≈ '+v.label;
+      node.setAttribute('fill',v.fill);
+      node.setAttribute('aria-label',label);
+      node.dataset.mapTip=label;
+      const title=node.querySelector('title');
+      if(title)title.textContent=label;
+      continue;
+    }
     if(node.dataset.liveBar==='1'){node.style.width=Math.max(0,Math.min(100,value))+'%';continue}
     if(field==='voteGap'){
-      const next=blocGap(value,S.chamber==='senado'?'marcas':'votos');
+      const next='≈ '+blocGap(value,S.chamber==='senado'?'marcas':'votos');
       if(node.textContent!==next)node.textContent=next;
       continue;
     }
     const withUnit=node.dataset.livePct==='1';
     const decimal=withUnit||node.dataset.percent==='1';
-    const next=(decimal?pfmt:nfmt).format(value)+(withUnit?' %':'');
+    const next='≈ '+(decimal?pfmt:nfmt).format(value)+(withUnit?' %':'');
     if(node.textContent!==next)node.textContent=next;
+  }
+  const pact=$('#pact-forecast');
+  const coverage=$('#seat-forecast-coverage');
+  if(pact||coverage){
+    const forecast=forecastAt(S.area);
+    const detail=forecast?'Cálculo en '+forecast.covered+' de '+forecast.total+' circunscripciones. Las demás aportan sus escaños publicados.':
+      'Se muestra el reparto publicado. La estimación de escaños requiere votos comparables por circunscripción del Congreso.';
+    if(coverage&&coverage.textContent!==detail)coverage.textContent=detail;
+    if(pact){
+      const choices=[...S.pacts];
+      const value=forecast?choices.reduce((sum,id)=>sum+(forecast.seats.get(id)||0),0):null;
+      pact.textContent=choices.length&&value!=null?'≈ '+number(value)+' escaños':'—';
+      const gap=$('#pact-forecast-gap');
+      const majority=Math.floor((area().seats||0)/2)+1;
+      gap.textContent=!choices.length?'Selecciona candidaturas.':value==null?'':value>=majority?
+        'Supera el umbral en la estimación.':'Faltan ≈ '+number(majority-value)+' escaños para el umbral.';
+    }
   }
 }
 document.addEventListener('click',event=>{

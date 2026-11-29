@@ -45,9 +45,49 @@ function replayData() {
   const points=[...unique.entries()].filter(([time])=>Number.isFinite(time)).sort((a,b)=>a[0]-b[0]);
   return {...definition,points,startMs:Date.parse(definition.start)};
 }
-function frameOf(series,frame) {
+function interpolateReplayValue(entries,cutoff){
+  const previous=entries.findLast(([at])=>at<=cutoff);
+  if(!previous)return {};
+  const next=entries.find(([at])=>at>cutoff);
+  if(!next||previous[0]===cutoff||previous[1]===next[1])return {value:previous[1],estimated:false};
+  const fraction=(cutoff-previous[0])/(next[0]-previous[0]);
+  return {value:previous[1]+(next[1]-previous[1])*fraction,estimated:true};
+}
+function frameOf(series,frame,includeParties=true) {
   const cutoff=series.startMs+frame*replayStep;
-  return {cutoff,point:series.points.findLast(([at])=>at<=cutoff)?.[1]};
+  const known=series.points.findLast(([at])=>at<=cutoff);
+  const point=known?.[1];
+  if(!point||!preferences.replayEstimates||known[0]===cutoff||!series.points.some(([at])=>at>cutoff))return {cutoff,point};
+  const percentage=interpolateReplayValue(series.points.filter(([,p])=>Number.isFinite(p.counted)).map(([at,p])=>[at,p.counted]),cutoff);
+  if(!includeParties)return {cutoff,point:{...point,counted:percentage.value,countedEstimated:percentage.estimated}};
+  const candidates=new Map();
+  for(const [at,p] of series.points)for(const party of p.parties||[]){
+    const key=String(party.id);
+    if(!candidates.has(key))candidates.set(key,{party,measurements:[]});
+    candidates.get(key).measurements.push([at,party]);
+  }
+  const parties=[];
+  for(const {party,measurements} of candidates.values()){
+    if(!measurements.some(([at])=>at<=cutoff))continue;
+    const row={...party,estimated:{}};
+    for(const field of ['votes','pct','seats']){
+      const value=interpolateReplayValue(measurements.filter(([,p])=>Number.isFinite(p[field])).map(([at,p])=>[at,p[field]]),cutoff);
+      row[field]=value.value??null;
+      row.estimated[field]=!!value.estimated;
+    }
+    parties.push(row);
+  }
+  const modeledSeats=parties.filter(p=>p.estimated.seats);
+  const fixedSeats=parties.reduce((n,p)=>n+(p.estimated.seats?0:p.seats||0),0);
+  const limit=Math.max(0,(replayState.chamber==='congreso'?350:209)-fixedSeats);
+  const modeledTotal=modeledSeats.reduce((n,p)=>n+p.seats,0);
+  const factor=modeledTotal>limit?limit/modeledTotal:1;
+  const exactTotal=Math.round(modeledTotal*factor);
+  const shares=modeledSeats.map(p=>[p,p.seats*factor]).sort((a,b)=>(b[1]%1)-(a[1]%1));
+  let remaining=exactTotal-shares.reduce((n,[,value])=>n+Math.floor(value),0);
+  for(const [p,value] of shares){p.seats=Math.floor(value)+(remaining>0?1:0);remaining--}
+  return {cutoff,point:{...point,counted:percentage.value,lower:point.lower&&!percentage.estimated,
+    countedEstimated:percentage.estimated,parties}};
 }
 function maxReplayFrame(series) {
   return Math.max(0,Math.ceil(((series.points.at(-1)?.[0]||series.startMs)-series.startMs)/replayStep));
@@ -59,13 +99,17 @@ function replayChart(series,max,frame) {
   for(const n of [0,25,50,75,100])svg+='<path d="M'+L+' '+y(n)+'H'+(W-R)+'" stroke="#dce5e4" stroke-dasharray="3 4"/><text x="'+(L-6)+'" y="'+(y(n)+4)+'" class="axis-label" text-anchor="end">'+n+' %</text>';
   const frames=[];
   for(let i=0;i<=max;i++){
-    const {point}=frameOf(series,i);
-    if(Number.isFinite(point?.counted))frames.push([x(i),y(point.counted)]);
+    const {point}=frameOf(series,i,false);
+    if(Number.isFinite(point?.counted))frames.push([x(i),y(point.counted),point.countedEstimated]);
   }
-  if(frames.length)svg+='<path d="M'+frames[0].join(' ') + frames.slice(1).map(([px,py])=>'H'+px+'V'+py).join('')+'" fill="none" stroke="#078667" stroke-width="2.5"/>';
-  const current=frameOf(series,frame).point;
+  for(let i=1;i<frames.length;i++){
+    const [prevX,prevY,prevEstimated]=frames[i-1],[px,py,estimated]=frames[i];
+    const dash=prevEstimated||estimated;
+    svg+='<path d="M'+prevX+' '+prevY+(dash?'L'+px+' '+py:'H'+px+'V'+py)+'" fill="none" '+(dash?'stroke="#9b72d0" stroke-dasharray="4 3"':'stroke="#078667"')+' stroke-width="2.5"/>';
+  }
+  const current=frameOf(series,frame,false).point;
   svg+='<path d="M'+x(frame)+' '+T+'V'+(H-B)+'" stroke="#8b9ca7" stroke-dasharray="4 3"/>';
-  if(Number.isFinite(current?.counted))svg+='<circle cx="'+x(frame)+'" cy="'+y(current.counted)+'" r="4" fill="#77dcbc" stroke="#087d65"/>';
+  if(Number.isFinite(current?.counted))svg+='<circle cx="'+x(frame)+'" cy="'+y(current.counted)+'" r="4" fill="'+(current.countedEstimated?'#b48be4':'#77dcbc')+'" stroke="#087d65"/>';
   for(const i of new Set([0,Math.floor(max/2),max]))svg+='<text x="'+x(i)+'" y="'+(H-5)+'" text-anchor="'+(i===0?'start':i===max?'end':'middle')+'" class="axis-label">'+timeLabel(new Date(series.startMs+i*replayStep).toISOString())+'</text>';
   return '<svg class="line-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Porcentaje escrutado según los cortes documentados">'+svg+'</svg>';
 }
@@ -76,16 +120,17 @@ function replayFrameContent(series) {
   const label=timeLabel(new Date(cutoff).toISOString());
   const src=point?.source||series.source, url=point?.url||series.url;
   const ps=paintParties(point?.parties||[]);
+  const display=(p,field)=>Number.isFinite(p[field])?(p.estimated?.[field]?'<abbr title="Estimación">≈</abbr> ':'')+(field==='pct'?pct(p[field]):number(p[field])):'—';
   const hasVotes=ps.some(p=>Number.isFinite(p.votes)),hasShares=ps.some(p=>Number.isFinite(p.pct));
   const rows=ps.map(p=>'<tr><td><div class="count-party">'+scrutinyLogo(p)+'<b>'+E(partyLabel(p))+'</b></div></td>'+
-    (hasVotes?'<td>'+number(p.votes)+'</td>':'')+(hasShares?'<td>'+pct(p.pct)+'</td>':'')+'<td>'+number(p.seats)+'</td></tr>').join('');
+    (hasVotes?'<td>'+display(p,'votes')+'</td>':'')+(hasShares?'<td>'+display(p,'pct')+'</td>':'')+'<td>'+display(p,'seats')+'</td></tr>').join('');
   const table=rows?'<div class="table-scroll" tabindex="0" aria-label="Candidaturas en el corte"><table class="result-table"><thead><tr><th>Candidatura</th>'+
     (hasVotes?'<th>Votos</th>':'')+(hasShares?'<th>%</th>':'')+'<th>Escaños</th></tr></thead><tbody>'+rows+'</tbody></table></div>':
     '<div class="empty">'+(point?'Este corte recoge el porcentaje escrutado.':'Aún no hay un corte publicado a esta hora.')+'</div>';
   return '<div class="panel-grid equal replay-cards"><section class="card card-pad"><h3>Evolución del recuento</h3>'+
-    '<div class="mini-stats">'+statItem('Hora de reproducción',label)+statItem('Escrutado',point?(point.lower?'≥ ':'')+pct(point.counted):'—')+'</div>'+
+    '<div class="mini-stats">'+statItem('Hora de reproducción',label)+statItem(point?.countedEstimated?'Escrutado estimado':'Escrutado publicado',point?(point.countedEstimated?'≈ ':point.lower?'≥ ':'')+pct(point.counted):'—')+'</div>'+
     replayChart(series,max,active)+'<p class="microcopy">'+(point?'Último corte disponible a esta hora · '+timeLabel(point.at):'Esperando el primer corte documentado')+'</p></section>'+
-    '<section class="card card-pad"><h3>Resultados en este corte</h3><p class="card-sub">'+(point?'Cifras difundidas hasta las '+timeLabel(point.at):'Total nacional')+'</p>'+table+
+    '<section class="card card-pad"><h3>Resultados en este corte</h3><p class="card-sub">'+(point?(preferences.replayEstimates?'≈ estimación · Sin símbolo: último dato publicado':'Cifras difundidas hasta las '+timeLabel(point.at)):'Total nacional')+'</p>'+table+
     '<p class="microcopy">'+(point?'<a href="'+safeUrl(url)+'" target="_blank" rel="noopener">'+E(src)+'</a>':'')+'</p></section></div>';
 }
 function historyPanel() {
@@ -102,7 +147,7 @@ function historyPanel() {
   return intro+'<div class="card card-pad replay-controls"><div class="replay-buttons"><button class="soft-btn primary" id="replay-play" data-replay-action="play">'+(replayState.timer?'Pausar':'Reproducir')+'</button>'+
     '<button class="soft-btn" data-replay-action="back">−5 min</button><button class="soft-btn" data-replay-action="forward">+5 min</button></div>'+
     '<input type="range" id="replay-range" min="0" max="'+max+'" step="1" value="'+active+'" aria-label="Hora del escrutinio" aria-valuetext="'+timeLabel(new Date(series.startMs+active*replayStep).toISOString())+'">'+
-    '<p class="microcopy">Cada posición conserva el último dato difundido hasta esa hora. Algunos cortes contienen solo escaños o porcentaje escrutado.</p></div>'+
+    '<p class="microcopy">'+(preferences.replayEstimates?'Línea discontinua y ≈ indican estimación entre cortes conocidos. Puedes desactivarla en Ajustes.':'Cada posición conserva el último dato difundido hasta esa hora.')+'</p></div>'+
     '<div id="replay-frame">'+replayFrameContent(series)+'</div></section>';
 }
 function stopReplay() {

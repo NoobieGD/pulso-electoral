@@ -18,7 +18,10 @@ function settingsPanel() {
     ' aria-valuetext="' + preferences.interval + ' segundos" aria-describedby="interval-description">' +
     '<div class="interval-ends" aria-hidden="true"><span>5 s</span><span>180 s</span></div>' +
     '<p class="secondary" id="interval-description">Este intervalo se aplica a Datos publicados. En Estimación, la consulta es fija cada 10 segundos.</p>' +
-    '</section></div></section>';
+    '</section><section class="card card-pad settings-card"><h3>Historia</h3>'+
+    '<label class="check-label replay-toggle"><input type="checkbox" id="replay-estimates"'+
+    (preferences.replayEstimates?' checked':'')+'> Estimar entre cortes publicados</label>'+
+    '<p class="secondary">Interpola entre dos registros conocidos y distingue las cifras estimadas.</p></section></div></section>';
 }
 
 $('#settings-host').innerHTML=settingsPanel();
@@ -44,3 +47,6 @@ function updateInterval(event){
 }
 $('#settings-host').addEventListener('input',updateInterval);
 $('#settings-host').addEventListener('change',updateInterval);
+$('#settings-host').addEventListener('change',event=>{
+  if(event.target.id==='replay-estimates')preferences.setReplayEstimates(event.target.checked);
+});
