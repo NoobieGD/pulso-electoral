@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f6f8">
+  <meta name="description" content="Sigue las elecciones generales de España del 29N, explora ambas cámaras y consulta el archivo electoral desde 1977.">
+  <title>Pulso Electoral · Elecciones generales</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="preload" href="assets/fonts/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/scrutiny.css">
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="mast"><div class="wrap mast-inner">
+    <a class="brand" href="#resumen" data-action="home" aria-label="Pulso Electoral, inicio"><img src="assets/icon.svg" alt="" width="36" height="36"><span>Pulso<span class="brand-light">Electoral</span></span></a>
+    <nav class="main-nav" aria-label="Navegación principal"><button class="toplink chosen" id="nav-panel" data-action="panel">Panel electoral</button><button class="toplink" id="nav-archive" data-action="archive">Archivo histórico</button></nav>
+    <div class="mast-right"><span class="country"><i class="flag"></i> España</span><span class="divider"></span><button class="sources-link" aria-label="Fuentes y método" data-action="sources"><i data-i="book"></i><span>Fuentes y método</span></button></div>
+  </div></header>
+  <main id="main" class="wrap">
+    <section class="hero">
+      <div><div class="eyebrow"><span class="kicker-line"></span>OBSERVATORIO ELECTORAL</div>
+        <h1>Elecciones generales <em id="title-year">2026</em></h1>
+        <div class="subtitle"><span><i data-i="calendar"></i><span id="election-date">29 de noviembre de 2026</span></span><b>·</b><span id="territory-caption">Total nacional</span></div>
+      </div>
+      <div class="header-controls"><div class="field"><i data-i="archive"></i><select id="election" aria-label="Elegir convocatoria"><option value="2026-11-29">29N · 2026</option></select><i data-i="chevron"></i></div><button class="icon-btn" data-action="refresh" id="refresh" title="Actualizar datos" aria-label="Actualizar datos"><i data-i="refresh"></i></button></div>
+    </section>
+    <div class="control-line">
+      <nav class="tabs" id="tabs" aria-label="Vistas de resultados">
+        <button data-tab="resumen" class="selected"><i data-i="grid"></i>Resumen</button>
+        <button data-tab="resultados"><i data-i="bars"></i>Resultados</button>
+        <button data-tab="escrutinio"><i data-i="ballot"></i>Escrutinio</button>
+        <button data-tab="territorio"><i data-i="map"></i>Territorio</button>
+        <button data-tab="participacion"><i data-i="activity"></i>Participación</button>
+        <button data-tab="pactos"><i data-i="layers"></i>Pactos</button>
+      </nav>
+      <div class="chambers" role="group" aria-label="Cámara"><button data-chamber="congreso" aria-pressed="true">Congreso</button><button data-chamber="senado" aria-pressed="false">Senado</button></div>
+    </div>
+    <div id="network" class="status-line"><span class="state-mark"></span><span>Cargando datos electorales…</span></div>
+    <section id="kpis" class="kpis" aria-label="Indicadores de la convocatoria"></section>
+    <div id="content" aria-busy="true"><div class="loading">Preparando el panel…</div></div>
+    <noscript>Activa JavaScript para consultar las gráficas y los resultados.</noscript>
+  </main>
+  <footer><div class="wrap footer-inner"><span class="footer-brand"><img src="assets/icon.svg" alt="" width="23" height="23"> Pulso Electoral</span><span>Elecciones generales de España</span><button data-action="sources">Fuentes y metodología</button></div></footer>
+  <dialog id="dialog"><div id="dialog-inner"></div></dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="assets/icons.js"></script>
+  <script src="assets/spain-map.js"></script>
+  <script src="assets/reference-2023.js"></script>
+  <script src="data/history-series.js"></script>
+  <script src="data/live-snapshot.js"></script>
+  <script src="assets/live-adapter.js"></script>
+  <script src="assets/charts.js"></script>
+  <script src="assets/app.js"></script>
+  <script src="assets/views.js"></script>
+  <script src="assets/scrutiny.js"></script>
+  <script src="assets/events.js"></script>
+</body></html>
