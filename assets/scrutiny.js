@@ -99,12 +99,12 @@ function scrutinyPanel(){
   return '<section id="count-top" aria-label="Escrutinio detallado"><div class="toolrow count-toolbar"><div class="field-group"><label for="scope">Territorio</label>'+place+'</div><div class="field-group">'+
     (S.area!=='ES'?'<button class="soft-btn" data-area="ES">'+icon('globe')+' Total nacional</button>':'')+
     '<button class="soft-btn" data-action="csv" '+(!hasResults(a)?'disabled':'')+'>'+icon('download')+' Descargar CSV</button></div></div>'+
-    scrutinySummary(a)+'<div class="count-grid"><section class="card card-pad"><div class="card-top"><div><h2>Recuento por candidatura</h2><p class="card-sub">'+E(scopeName())+' · '+E(chamberName())+'</p></div></div>'+
+    scrutinySummary(a)+'<div class="count-grid count-results">'+chamberCard()+'<section class="card card-pad"><div class="card-top"><div><h2>Recuento por candidatura</h2><p class="card-sub">'+E(scopeName())+' · '+E(chamberName())+'</p></div></div>'+
     '<div class="table-tools">'+scrutinySearch('count-party-search','Buscar candidatura',scrutinyState.party)+field('count-order','Orden del recuento',orderOptions,'bars')+'</div>'+
-    '<div id="count-party-table">'+scrutinyTable(a)+'</div></section>'+
-    '<section class="card card-pad"><div class="card-top"><div><h2>Desglose territorial</h2><p class="card-sub">Selecciona un territorio para abrir su recuento.</p></div></div>'+
+    '<div id="count-party-table">'+scrutinyTable(a)+'</div></section></div>'+
+    '<section class="card card-pad count-territories sect-gap"><div class="card-top"><div><h2>Desglose territorial</h2><p class="card-sub">Selecciona un territorio para abrir su recuento.</p></div></div>'+
     '<div class="table-tools">'+scrutinySearch('count-territory-search','Buscar territorio',scrutinyState.territory)+field('count-group','Nivel territorial',groups)+'</div>'+
-    '<div id="count-territory-table">'+scrutinyTerritories()+'</div></section></div>'+senateDistricts()+'</section>';
+    '<div id="count-territory-table">'+scrutinyTerritories()+'</div></section>'+senateDistricts()+'</section>';
 }
 
 document.addEventListener('input',event=>{

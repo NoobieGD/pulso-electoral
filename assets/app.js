@@ -160,6 +160,12 @@ function renderContent(animate=false){
   if(S.tab==='territorio')el.innerHTML=territoryPanel();
   if(S.tab==='participacion')el.innerHTML=participationPanel();
   if(S.tab==='pactos')el.innerHTML=pactPanel();
+  for(const wrapper of el.querySelectorAll('.table-scroll')){
+    const title=wrapper.closest('.card')?.querySelector('h2,h3')?.textContent;
+    wrapper.tabIndex=0;
+    wrapper.setAttribute('role','region');
+    wrapper.setAttribute('aria-label',title?'Tabla · '+title:'Tabla de resultados');
+  }
   for(const [selector,scroll] of countTables){
     if(!scroll)continue;
     const node=el.querySelector(selector);

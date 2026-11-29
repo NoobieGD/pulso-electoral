@@ -39,16 +39,14 @@
     return rtve + chamber + '/2026/11/' + type + '/' + path.join('/');
   }
   async function getAdvances() {
-    let record;
-    try { record = await request(relay + 'resultados.json'); }
-    catch { record = await request(mirror); }
-    const data = record.json;
-    const day = stamp(data.actualizado);
-    if (data.eleccion !== '2026_11' || day < Date.parse('2026-11-29T00:00:00+01:00') ||
-        (!Array.isArray(data.avances?.es) && !data.ambitos?.TO && !data.senado?.TO)) {
-      throw new Error('Envío del 29N no reconocido');
+    for (const url of [relay + 'resultados.json', mirror]) {
+      const record = await request(url).catch(() => null);
+      const data = record?.json;
+      const advances = data?.avances?.es;
+      if (data?.eleccion === '2026_11' && stamp(data.actualizado) >= Date.parse('2026-11-29T00:00:00+01:00') &&
+          ((Array.isArray(advances) && advances.some(percentage)) || data.ambitos?.TO || data.senado?.TO)) return data;
     }
-    return data;
+    throw new Error('Ningún envío válido del 29N');
   }
   function setAdvances(scope, values) {
     if (!Array.isArray(values)) return;
@@ -87,7 +85,9 @@
   }
   function fromRtve(scope, raw, updatedAt, chamber, candidates = false) {
     if (!raw || !canReplace(scope, raw.escrutado, updatedAt) || !Array.isArray(raw.partidos)) return;
-    if (raw.partidos.some(p => !p || !p.siglas || !numeric(p.votos) || (p.escanos != null && !numeric(p.escanos)))) return;
+    const requiresVotes = chamber === 'congreso' || candidates;
+    if (raw.partidos.some(p => !p?.siglas || (requiresVotes && !numeric(p.votos)) ||
+        (p.escanos != null && !numeric(p.escanos)))) return;
     if (raw.partidos.length === 0 && scope.parties.length) return;
     let parties;
     if (candidates) {
@@ -186,7 +186,7 @@
     if (!validResults && !relayData && !validZones) throw new Error('Ninguna fuente ha entregado datos válidos');
     const provinces = byId(snapshot.provinces);
     const districts = byId(snapshot.constituencies || []);
-    const mapTime = territories?.json?.lastModifiedTime || territories?.date;
+    const mapTime = territories?.json?.mapa?.lastModifiedTime || territories?.json?.lastModifiedTime || territories?.date;
     if (validZones) for (const rawZone of zones) {
       const zone = chamber === 'senado' ? districts.get(String(rawZone.id_provincia)) : provinces.get(pad(rawZone.id_provincia));
       if (zone) fromRtve(zone, rawZone, mapTime, chamber, chamber === 'senado');

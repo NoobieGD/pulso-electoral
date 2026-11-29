@@ -18,11 +18,14 @@
 .count-metric small{color:var(--muted);font-size:.62em;font-weight:550;letter-spacing:0}
 .count-metric p{font-size:.7rem;color:var(--muted);line-height:1.25}
 .count-grid{display:grid;grid-template-columns:1.12fr 1fr;gap:17px;margin-bottom:17px;align-items:start}
-.count-grid .table-tools{margin:13px 0 8px}
-.count-grid .field{min-height:36px}
-.count-grid .field select{padding-top:6px;padding-bottom:6px}
-.count-grid .input-wrap input{max-width:min(145px,100%)}
-.count-grid .table-scroll{max-height:504px;scrollbar-width:thin}
+.count-results{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:stretch}
+.count-results .hemicard .chart-body{flex:1;min-height:175px}
+.count-results .hemi-svg{width:min(100%,500px)}
+.count-results .table-tools,.count-territories .table-tools{justify-content:flex-start;margin:13px 0 8px}
+.count-results .field,.count-territories .field{min-height:36px}
+.count-results .field select,.count-territories .field select{padding-top:6px;padding-bottom:6px}
+.count-results .input-wrap input,.count-territories .input-wrap input{max-width:min(145px,100%)}
+.count-results .table-scroll,.count-territories .table-scroll{max-height:390px;scrollbar-width:thin}
 .count-table th{position:sticky;top:0;z-index:1}
 .count-table td{padding-top:8px;padding-bottom:8px}
 .count-party{display:flex;gap:9px;align-items:center;min-width:120px;text-align:left}
@@ -38,7 +41,7 @@
 .count-active td{background:#e9f5ee}
 .count-grid .microcopy{margin-top:8px}
 .count-grid .empty p{margin-top:7px}
-@media(max-width:950px){.count-grid{grid-template-columns:1fr}.count-grid .table-scroll{max-height:420px}}
+@media(max-width:950px){.count-results{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){.count-overview{grid-template-columns:1fr}.count-hero{min-height:auto}.count-metric{padding:10px;gap:7px}.count-metric-icon{flex-basis:24px;height:24px}.count-metric-icon .ico{width:14px;height:14px}}
 @media(max-width:420px){.count-metric-icon{display:none}.count-metric:last-child strong{white-space:normal}.count-party small{min-width:7em;max-width:15ch}.count-grid .card-pad{padding:13px}}
 
