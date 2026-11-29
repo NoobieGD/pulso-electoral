@@ -17,10 +17,14 @@ function rememberPublished(doc) {
     if(!Number.isFinite(at)||!(scope.counted>0))continue;
     const stored=areas.get(id);
     if(stored&&at<=stored.current.at)continue;
-    const sameSource=!stored?.current.scope.resultSource||!scope.resultSource||stored.current.scope.resultSource===scope.resultSource;
-    const prior=(sameSource?stored?.current:null)||
+    const sourceKey=id+'|'+(scope.resultSource||'');
+    const comparable=areas.get(sourceKey);
+    const latestComparable=comparable&&at-comparable.current.at>=1000?comparable.current:comparable?.previous;
+    const prior=latestComparable||
       (id==='ES'?previousReplayCapture(doc.chamber,at,scope.resultSource):null);
-    areas.set(id,{current:{at,scope},previous:prior,older:sameSource?stored?.previous:null});
+    const series={current:{at,scope},previous:prior,older:comparable?.previous};
+    areas.set(sourceKey,series);
+    areas.set(id,series);
   }
   recordLiveHistory(doc);
 }
@@ -35,7 +39,8 @@ function projectionPair(id) {
 function projectArea(pair,now) {
   const {current,previous,older}=pair;
   const next=current.scope,old=previous.scope;
-  const elapsed=Math.min(projectionHorizon,Math.max(0,now-current.at));
+  const lag=Math.max(0,now-current.at);
+  const elapsed=lag<=projectionHorizon?lag:projectionHorizon+60000*(1-Math.exp(-(lag-projectionHorizon)/60000));
   const duration=current.at-previous.at;
   const priorDuration=older?previous.at-older.at:0;
   const recent=priorDuration>=1000&&current.at-older.at<=projectionHorizon?older.scope:null;
@@ -47,7 +52,7 @@ function projectArea(pair,now) {
     const rate=latestRate*earlierRate>0?latestRate*.75+earlierRate*.25:latestRate;
     return Math.max(0,Math.min(limit,a+rate*elapsed));
   }
-  const accumulating=(a,b,c)=>Number.isFinite(a)?Math.round(Math.max(a,project(a,b,c))):a;
+  const accumulating=(a,b,c)=>Number.isFinite(a)?Math.round(Math.max(a,project(a,b,c,Math.max(a,40000000)))):a;
   const values={counted:Math.max(next.counted,project(next.counted,old.counted,recent?.counted,100)),
     turnout:project(next.turnout,old.turnout,recent?.turnout,100),voters:accumulating(next.voters,old.voters,recent?.voters),
     valid:accumulating(next.valid,old.valid,recent?.valid),blank:accumulating(next.blank,old.blank,recent?.blank),
@@ -171,6 +176,24 @@ function showValueModes(){
     option.setAttribute('aria-pressed',String(option.dataset.valueMode===liveValueMode));
   }
 }
+const estimateAnimations=new WeakMap();
+function animateEstimate(node,value,decimal,suffix='',initial){
+  const existing=estimateAnimations.get(node);
+  if(existing?.target===value)return;
+  const state={target:value,shown:existing?.shown??initial??value};
+  estimateAnimations.set(node,state);
+  const format=n=>{node.dataset.shown=n;node.textContent='≈ '+(decimal?pfmt:nfmt).format(decimal?n:Math.round(n))+suffix};
+  if(state.shown===value||matchMedia('(prefers-reduced-motion: reduce)').matches){format(value);return}
+  const from=state.shown,start=performance.now();
+  function step(time){
+    if(!node.isConnected||estimateAnimations.get(node)!==state)return;
+    const t=Math.max(0,Math.min(1,(time-start)/550));
+    state.shown=from+(value-from)*(1-(1-t)**3);
+    format(state.shown);
+    if(t<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
 function updateLiveReadout(now=Date.now()) {
   const host=$('#value-modes');
   if(!host||host.hidden||document.hidden)return;
@@ -179,7 +202,7 @@ function updateLiveReadout(now=Date.now()) {
   const note=$('#value-mode-note');
   const estimateStatus=
     area().counted>=100?'Escrutinio completo. Se muestran las cifras publicadas.':
-    pair?(now-pair.current.at>=projectionHorizon?'Estimación pausada a los 3 min del último envío.':'Cada nuevo envío reajusta el cálculo. Los márgenes se basan en los votos publicados.'):
+    pair?(now-pair.current.at>=projectionHorizon?'La proyección desacelera mientras llega un nuevo envío.':'Cada nuevo envío reajusta el cálculo. Los márgenes se basan en los votos publicados.'):
       'Datos publicados hasta disponer de dos envíos comparables.';
   const newNote=estimated?'Cada '+estimatedRefreshInterval+' s · ≈ estimado · Sin símbolo: publicado. '+estimateStatus:
     'Consulta cada '+preferences.interval+' s mientras la página está visible. Las cifras cambian al llegar un nuevo envío.';
@@ -204,8 +227,8 @@ function updateLiveReadout(now=Date.now()) {
     if(field==='seats'&&party!=null){
       const value=forecastAt(id)?.seats.get(party);
       const published=S.doc?.areas[id]?.parties.find(p=>String(p.id)===party)?.seats;
-      const label=Number.isFinite(value)?'≈ '+number(value):number(published);
-      if(node.textContent!==label)node.textContent=label;
+      if(Number.isFinite(value))animateEstimate(node,value,false,'',published);
+      else{estimateAnimations.delete(node);node.textContent=number(published)}
       continue;
     }
     if(!model)continue;
@@ -231,8 +254,8 @@ function updateLiveReadout(now=Date.now()) {
     }
     const withUnit=node.dataset.livePct==='1';
     const decimal=withUnit||node.dataset.percent==='1';
-    const next='≈ '+(decimal?pfmt:nfmt).format(value)+(withUnit?' %':'');
-    if(node.textContent!==next)node.textContent=next;
+    const published=row?S.doc.areas[id]?.parties.find(p=>String(p.id)===party)?.[field]:S.doc.areas[id]?.[field];
+    animateEstimate(node,value,decimal,withUnit?' %':'',published);
   }
   const pact=$('#pact-forecast');
   const coverage=$('#seat-forecast-coverage');
@@ -244,7 +267,8 @@ function updateLiveReadout(now=Date.now()) {
     if(pact){
       const choices=[...S.pacts];
       const value=forecast?choices.reduce((sum,id)=>sum+(forecast.seats.get(id)||0),0):null;
-      pact.textContent=choices.length&&value!=null?'≈ '+number(value)+' escaños':'—';
+      if(choices.length&&value!=null)animateEstimate(pact,value,false,' escaños',Number($('#pact-number')?.textContent)||0);
+      else{estimateAnimations.delete(pact);pact.textContent='—'}
       const gap=$('#pact-forecast-gap');
       const majority=Math.floor((area().seats||0)/2)+1;
       gap.textContent=!choices.length?'Selecciona candidaturas.':value==null?'':value>=majority?
@@ -260,3 +284,4 @@ document.addEventListener('click',event=>{
   scheduleAutoRefresh();
 });
 setInterval(()=>{if(liveValueMode==='estimated')updateLiveReadout()},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&liveValueMode==='estimated')updateLiveReadout()});

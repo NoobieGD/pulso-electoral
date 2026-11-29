@@ -15,7 +15,7 @@ function previousReplayCapture(chamber,at,source) {
   const rows=[...(window.PULSO_REPLAY_CAPTURES?.[chamber]||[]),...localReplay[chamber]];
   const ordered=rows.filter(p=>p.source===source&&Date.parse(p.at)<at)
     .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
-  return ordered.length?{at:Date.parse(ordered[0].at),scope:ordered[0]}:null;
+  return ordered.length?{at:Date.parse(ordered[0].at),scope:cleanReplayPoint(ordered[0],chamber)}:null;
 }
 
 function recordLiveHistory(doc) {
@@ -33,6 +33,16 @@ function recordLiveHistory(doc) {
   if(entries.length>160)entries.splice(0,entries.length-160);
   try{localStorage.setItem(replayStorage,JSON.stringify(localReplay))}catch{}
 }
+function cleanReplayPoint(point,chamber){
+  const electorate=40000000;
+  const multiplier=chamber==='senado'?3:1;
+  const known=Number.isSafeInteger(point.voters)&&point.voters>0&&point.voters<=electorate;
+  const cap=(known?point.voters:electorate)*multiplier;
+  const parties=(point.parties||[]).map(p=>({...p,
+    votes:Number.isSafeInteger(p.votes)&&p.votes>=0&&p.votes<=cap?p.votes:null}));
+  if(parties.reduce((n,p)=>n+(p.votes||0),0)>cap)for(const p of parties)p.votes=null;
+  return {...point,parties};
+}
 function replayData() {
   const definition=window.ELECTION_REPLAYS?.[replayState.date];
   if(!definition)return null;
@@ -41,7 +51,7 @@ function replayData() {
     ...(window.PULSO_REPLAY_CAPTURES?.[chamber]||[]),...localReplay[chamber]
   ]:[];
   const entries=[...(chamber==='congreso'?definition.points:[]),...captures];
-  const unique=new Map(entries.map(p=>[Date.parse(p.at),p]));
+  const unique=new Map(entries.map(p=>[Date.parse(p.at),cleanReplayPoint(p,chamber)]));
   const points=[...unique.entries()].filter(([time])=>Number.isFinite(time)).sort((a,b)=>a[0]-b[0]);
   return {...definition,points,startMs:Date.parse(definition.start)};
 }
@@ -120,7 +130,11 @@ function replayFrameContent(series) {
   const label=timeLabel(new Date(cutoff).toISOString());
   const src=point?.source||series.source, url=point?.url||series.url;
   const ps=paintParties(point?.parties||[]);
-  const display=(p,field)=>Number.isFinite(p[field])?(p.estimated?.[field]?'<abbr title="Estimación">≈</abbr> ':'')+(field==='pct'?pct(p[field]):number(p[field])):'—';
+  const display=(p,field)=>{
+    if(!Number.isFinite(p[field]))return '—';
+    const label=field==='pct'?pct(p[field]):number(Math.round(p[field]));
+    return p.estimated?.[field]?'<span data-replay-number="'+E(String(p.id)+':'+field)+'" data-value="'+p[field]+'" data-percent="'+Number(field==='pct')+'">≈ '+label+'</span>':label;
+  };
   const hasVotes=ps.some(p=>Number.isFinite(p.votes)),hasShares=ps.some(p=>Number.isFinite(p.pct));
   const rows=ps.map(p=>'<tr><td><div class="count-party">'+scrutinyLogo(p)+'<b>'+E(partyLabel(p))+'</b></div></td>'+
     (hasVotes?'<td>'+display(p,'votes')+'</td>':'')+(hasShares?'<td>'+display(p,'pct')+'</td>':'')+'<td>'+display(p,'seats')+'</td></tr>').join('');
@@ -128,7 +142,9 @@ function replayFrameContent(series) {
     (hasVotes?'<th>Votos</th>':'')+(hasShares?'<th>%</th>':'')+'<th>Escaños</th></tr></thead><tbody>'+rows+'</tbody></table></div>':
     '<div class="empty">'+(point?'Este corte recoge el porcentaje escrutado.':'Aún no hay un corte publicado a esta hora.')+'</div>';
   return '<div class="panel-grid equal replay-cards"><section class="card card-pad"><h3>Evolución del recuento</h3>'+
-    '<div class="mini-stats">'+statItem('Hora de reproducción',label)+statItem(point?.countedEstimated?'Escrutado estimado':'Escrutado publicado',point?(point.countedEstimated?'≈ ':point.lower?'≥ ':'')+pct(point.counted):'—')+'</div>'+
+    '<div class="mini-stats">'+statItem('Hora de reproducción',label)+(point?.countedEstimated?
+      '<div class="mini-stat"><small>Escrutado estimado</small><b data-replay-number="counted" data-value="'+point.counted+'" data-percent="1">≈ '+pct(point.counted)+'</b></div>':
+      statItem('Escrutado publicado',point?(point.lower?'≥ ':'')+pct(point.counted):'—'))+'</div>'+
     replayChart(series,max,active)+'<p class="microcopy">'+(point?'Último corte disponible a esta hora · '+timeLabel(point.at):'Esperando el primer corte documentado')+'</p></section>'+
     '<section class="card card-pad"><h3>Resultados en este corte</h3><p class="card-sub">'+(point?(preferences.replayEstimates?'≈ estimación · Sin símbolo: último dato publicado':'Cifras difundidas hasta las '+timeLabel(point.at)):'Total nacional')+'</p>'+table+
     '<p class="microcopy">'+(point?'<a href="'+safeUrl(url)+'" target="_blank" rel="noopener">'+E(src)+'</a>':'')+'</p></section></div>';
@@ -162,7 +178,12 @@ function setReplayFrame(value) {
   replayState.frame=Math.max(0,Math.min(max,value));
   range.value=replayState.frame;
   range.setAttribute('aria-valuetext',timeLabel(new Date(series.startMs+replayState.frame*replayStep).toISOString()));
+  const previous=new Map([...host.querySelectorAll('[data-replay-number]')].map(node=>[node.dataset.replayNumber,Number(node.dataset.shown??node.dataset.value)]));
   host.innerHTML=replayFrameContent(series);
+  for(const node of host.querySelectorAll('[data-replay-number]')){
+    const decimal=node.dataset.percent==='1';
+    animateEstimate(node,Number(node.dataset.value),decimal,decimal?' %':'',previous.get(node.dataset.replayNumber));
+  }
 }
 document.addEventListener('input',event=>{
   if(event.target.id!=='replay-range')return;
