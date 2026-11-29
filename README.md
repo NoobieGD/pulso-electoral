@@ -11,7 +11,7 @@ Sube **el contenido de esta carpeta** a la raíz de tu repositorio. En **Setting
 - Cambia entre Congreso y Senado, selecciona una convocatoria y abre las pestañas de resultados, territorio, participación o pactos.
 - El mapa permite abrir fichas provinciales. En las provincias del Congreso de 2026 puedes consultar los municipios. La pestaña de resultados incluye búsqueda, ordenación y descarga CSV.
 - **Escrutinio** reúne las papeletas contabilizadas, el porcentaje de recuento, los escaños publicados y el voto de cada candidatura. La tabla territorial abre las fichas nacionales, autonómicas y provinciales. Los resultados de 2026 aparecen en cuanto la fuente los publica. [Créditos de los logotipos](assets/logos/README.md)
-- La web consulta las fuentes cada 60 segundos mientras está visible. La cabecera distingue la fecha del dato de la hora de consulta. Cuando falta conexión, conserva la última lectura. El reparto de referencia anterior al escrutinio lleva la etiqueta de 2023.
+- En **Ajustes** puedes elegir el tema claro u oscuro y consultar las fuentes cada 5 a 90 segundos. El intervalo inicial es de 60 segundos y las consultas automáticas se ejecutan mientras la web está visible. La cabecera distingue la fecha del dato de la hora de consulta. Cuando falta conexión, conserva la última lectura. El reparto de referencia anterior al escrutinio lleva la etiqueta de 2023.
 - La estimación de participación extrapola el ritmo entre los últimos cortes hasta la hora de consulta. Es una aproximación al voto presencial. La pestaña de participación y el apartado de metodología explican los límites y denominadores.
 
 ## Datos y mantenimiento

@@ -78,6 +78,7 @@ function chooseStored(chamber){
   return stored?.national&&Date.parse(stored.updatedAt)>=Date.parse(embedded?.updatedAt||0)?stored:embedded
 }
 async function loadSelection(){
+  cancelAutoRefresh();
   const token=++S.viewToken;S.refreshToken++;S.loading=false;$('#refresh').classList.remove('refreshing');
   const date=S.date,chamber=S.chamber;
   const idx=S.index.findIndex(e=>e.date===date),prev=current()?LAST:S.index[idx+1]?.date;
@@ -96,6 +97,8 @@ async function loadSelection(){
 async function refresh(manual=false){
   if(!current()){if(manual){await loadSelection();showToast('Archivo histórico consultado')}return}
   if(S.loading)return;
+  cancelAutoRefresh();
+  S.lastRefreshAt=Date.now();
   S.loading=true;$('#refresh').classList.add('refreshing');
   const token=++S.refreshToken,ch=S.chamber;
   try{
@@ -107,11 +110,11 @@ async function refresh(manual=false){
     try{localStorage.setItem('pulso.29N.v1.'+ch,JSON.stringify(snap))}catch{}
     render();if(manual)showToast(snap.partial?'Lectura parcial actualizada':'Consulta completada')
   }catch(err){if(token!==S.refreshToken)return;S.mode='offline';render();if(manual)showToast('Fuente sin conexión. Se conserva la última lectura.')}
-  finally{if(token===S.refreshToken){S.loading=false;$('#refresh').classList.remove('refreshing')}}
+  finally{if(token===S.refreshToken){S.loading=false;$('#refresh').classList.remove('refreshing');scheduleAutoRefresh()}}
 }
 function renderStatus(){
   const m=S.mode;
-  const info={archive:['Archivo histórico','Resultados de la convocatoria'],live:['Seguimiento en vivo','Consulta automática cada 60 s'],partial:['Cobertura parcial','Se conservan las últimas cifras disponibles'],snapshot:['Última lectura guardada','Consultando las fuentes'],offline:['Sin conexión a la fuente','Última lectura disponible'],waiting:['Esperando datos','Consultando las fuentes']}[m];
+  const info={archive:['Archivo histórico','Resultados de la convocatoria'],live:['Seguimiento en vivo','Consulta automática cada '+preferences.interval+' s'],partial:['Cobertura parcial','Se conservan las últimas cifras disponibles'],snapshot:['Última lectura guardada','Consultando las fuentes'],offline:['Sin conexión a la fuente','Última lectura disponible'],waiting:['Esperando datos','Consultando las fuentes']}[m];
   $('#network').innerHTML='<span class="state-mark '+(m==='archive'?'archive':['partial','offline','snapshot'].includes(m)?'warn':'')+'"></span><strong>'+info[0]+'</strong><span>·</span><span>'+info[1]+'</span><span class="stamp">'+icon('clock')+(current()?'Dato '+E(fullStamp(S.snapshot?.updatedAt))+' · Consulta '+E(timeLabel(S.snapshot?.checkedAt)):'Archivo de Infoelectoral')+'</span>'
 }
 const numberHistory=new Map();
@@ -144,7 +147,11 @@ function render(animate=false){
   $('#nav-panel').classList.toggle('chosen',current());$('#nav-archive').classList.toggle('chosen',!current());
   document.querySelectorAll('[data-chamber]').forEach(el=>el.setAttribute('aria-pressed',String(S.chamber===el.dataset.chamber)));
   document.querySelectorAll('[data-tab]').forEach(el=>{el.classList.toggle('selected',el.dataset.tab===S.tab);if(el.dataset.tab===S.tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
-  renderStatus();renderKpis();renderContent(animate);
+  renderStatus();
+  const settingsOpen=S.tab==='ajustes';
+  $('#kpis').hidden=settingsOpen;
+  if(!settingsOpen)renderKpis();
+  if(!settingsOpen||!$('#settings-panel'))renderContent(animate);
   document.title=chamberName()+' '+yearPic(S.date)+' · '+a.name+' | Pulso Electoral'
 }
 function renderContent(animate=false){
@@ -160,6 +167,7 @@ function renderContent(animate=false){
   if(S.tab==='territorio')el.innerHTML=territoryPanel();
   if(S.tab==='participacion')el.innerHTML=participationPanel();
   if(S.tab==='pactos')el.innerHTML=pactPanel();
+  if(S.tab==='ajustes')el.innerHTML=settingsPanel();
   for(const wrapper of el.querySelectorAll('.table-scroll')){
     const title=wrapper.closest('.card')?.querySelector('h2,h3')?.textContent;
     wrapper.tabIndex=0;
@@ -176,7 +184,7 @@ function renderContent(animate=false){
   el.querySelectorAll('[data-animated-value]').forEach(node=>animateNumber(node,node.dataset.numKey,Number(node.dataset.animatedValue),node.dataset.percent==='1')); el.setAttribute('aria-busy','false');if(animate){el.classList.remove('enter');void el.offsetWidth;el.classList.add('enter')}
 }
 function gotoTab(tab){
-  if(!['resumen','resultados','escrutinio','territorio','participacion','pactos'].includes(tab))return;S.tab=tab;
+  if(!['resumen','resultados','escrutinio','territorio','participacion','pactos','ajustes'].includes(tab))return;S.tab=tab;
   if(location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);if(S.doc)render(true)
 }
 function setArea(id){S.area=id;S.search='';S.pacts.clear();S.municipal=null;S.municipalId='';S.municipalToken++;render(true)}

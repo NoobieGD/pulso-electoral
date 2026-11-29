@@ -1,0 +1,36 @@
+'use strict';
+
+const preferences = (() => {
+  const key = 'pulso.preferences.v1';
+  const validInterval = value => Number.isInteger(value) && value >= 5 && value <= 90;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+
+  let theme = saved?.theme === 'dark' ? 'dark' : 'light';
+  let interval = validInterval(saved?.interval) ? saved.interval : 60;
+
+  function applyTheme() {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#101c24' : '#f4f6f8';
+  }
+  function store() {
+    try { localStorage.setItem(key, JSON.stringify({ theme, interval })); } catch {}
+  }
+  applyTheme();
+
+  return {
+    get theme() { return theme; },
+    get interval() { return interval; },
+    setTheme(value) {
+      if (value !== 'light' && value !== 'dark') return;
+      theme = value;
+      applyTheme();
+      store();
+    },
+    setInterval(value) {
+      if (!validInterval(value)) return;
+      interval = value;
+      store();
+    }
+  };
+})();

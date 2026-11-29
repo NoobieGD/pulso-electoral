@@ -1,0 +1,61 @@
+.kpis[hidden] {display:none}
+.settings-header {margin:6px 0 14px}
+.settings-header h2 {font-size:1.55rem;letter-spacing:-.045em}
+.settings-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+.settings-card {min-width:0;margin:0}
+.settings-card legend,.settings-card h3 {font-weight:700;font-size:1.01rem}
+.settings-card legend {padding:0 6px;margin-left:-6px}
+.interval-card {margin-top:.72rem}
+.theme-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.theme-option {min-width:0;position:relative;cursor:pointer}
+.theme-option input {position:absolute;inset-inline-start:10px;inset-block-start:10px;opacity:0}
+.theme-option span {display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:6px;border:1px solid var(--line);border-radius:9px;font-weight:650}
+.theme-option span:hover {border-color:var(--accent)}
+.theme-option input:checked+span {background:color-mix(in srgb,var(--accent) 12%,var(--card));border-color:var(--accent);color:var(--accent)}
+.theme-option input:focus-visible+span {outline:2px solid var(--accent);outline-offset:3px}
+.settings-row,.interval-ends {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#refresh-value {white-space:nowrap;font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
+#refresh-interval {display:block;width:100%;min-height:32px;margin:7px 0 0;cursor:pointer;accent-color:var(--accent)}
+.interval-ends {font-size:.75rem;color:var(--muted);margin:0 0 12px}
+
+html[data-theme="dark"] {
+  color-scheme:dark;
+  --paper:#101c24;
+  --card:#172832;
+  --ink:#e8f1f3;
+  --muted:#a7bbc4;
+  --line:#304650;
+  --accent:#77dcbc;
+}
+[data-theme="dark"] :is(.mast,footer,.field,.icon-btn,.soft-btn,.input-wrap,.kpi,.result-table th,.hist-entry,dialog,.skip) {background:var(--card);border-color:var(--line)}
+[data-theme="dark"] :is(.toplink,.tabs button,.chambers button,.kpi-label,.unit,.method p,.method li,.map-info,.map-key,.turncard .legend) {color:var(--muted)}
+[data-theme="dark"] :is(.toplink.chosen,.tabs button.selected,.count-area) {color:var(--accent)}
+[data-theme="dark"] :is(.tabs button.selected,.hist-entry:hover,.hist-entry.active,.check-label:has(:checked),.count-active td) {background:#25453f}
+[data-theme="dark"] :is(.control-line,.result-table td,.check-label,.input-wrap) {border-color:var(--line)}
+[data-theme="dark"] :is(.chambers,.mini-stat,.empty) {background:#1e3540;border-color:var(--line)}
+[data-theme="dark"] :is(.chambers [aria-pressed=true],.icon-btn:hover,.soft-btn:hover,.field:hover) {background:#2a4550;color:var(--ink);border-color:#476570}
+[data-theme="dark"] .soft-btn.primary {background:var(--accent);color:#10241f;border-color:var(--accent)}
+[data-theme="dark"] :is(.bar-track,.count-party-bar,.pact-meter) {background:#2d444e}
+[data-theme="dark"] .threshold {background:#d6e0e3}
+[data-theme="dark"] :is(.chip:not(.outline),.timeline time) {background:#26443f;color:#b7f0dd}
+[data-theme="dark"] .chip.neutral {background:#263e48;color:#c7dbe3}
+[data-theme="dark"] .chip.outline {color:var(--muted)}
+[data-theme="dark"] .map-wrap {background:#203740;border-color:var(--line)}
+[data-theme="dark"] .map-shape {stroke:#203740}
+[data-theme="dark"] :is(.map-shape:hover,.map-shape:focus,.map-shape.active) {stroke:var(--ink)}
+[data-theme="dark"] .map-svg rect {fill:#213844;stroke:#52717e}
+[data-theme="dark"] :is(.inset-text,.axis-label) {fill:var(--muted)}
+[data-theme="dark"] .line-chart [stroke="#dce5e4"] {stroke:#435a63}
+[data-theme="dark"] .line-chart [stroke="#078667"] {stroke:#68dbb9}
+[data-theme="dark"] .line-chart [fill="#dff4e9"] {fill:#25483f}
+[data-theme="dark"] .line-chart .plot-text {fill:#9af2d2}
+[data-theme="dark"] .positive {color:#7cdeae}
+[data-theme="dark"] .negative {color:#ffa5ac}
+[data-theme="dark"] .scrutiny-logo {background:#29414b;border-color:var(--line)}
+[data-theme="dark"] .count-metric-icon {background:#23453f;color:#a5e7d0}
+[data-theme="dark"] dialog::backdrop {background:#080e15bb}
+
+@media(max-width:720px) {
+  .settings-grid {grid-template-columns:minmax(0,1fr);gap:12px}
+  .interval-card {margin-top:0}
+}

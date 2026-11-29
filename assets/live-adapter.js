@@ -5,7 +5,7 @@
   const relay = 'https://generales-directo.nachotronic.workers.dev/';
   const mirror = 'https://raw.githubusercontent.com/nachotronic/abstencio-catalunya/directo-espejo/resultados.json';
   const publication = Date.parse('2026-11-29T21:00:00+01:00');
-  const memo = new Map();
+  const inFlight = new Map();
   const localData = new URL('../data/', typeof document === 'undefined'
     ? 'file:///assets/live-adapter.js' : document.currentScript.src);
   const copy = value => JSON.parse(JSON.stringify(value));
@@ -19,8 +19,8 @@
   const hours = [14, 18];
 
   async function request(url) {
-    const cached = memo.get(url);
-    if (cached && Date.now() - cached.at < 20000) return cached.promise;
+    const pending = inFlight.get(url);
+    if (pending) return pending;
     const task = (async () => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 9000);
@@ -30,8 +30,9 @@
         return { json: await response.json(), date: response.headers.get('last-modified') };
       } finally { clearTimeout(timer); }
     })();
-    memo.set(url, { at: Date.now(), promise: task });
-    task.catch(() => { if (memo.get(url)?.promise === task) memo.delete(url); });
+    inFlight.set(url, task);
+    const clear = () => inFlight.delete(url);
+    task.then(clear, clear);
     return task;
   }
   function rtveUrl(chamber, type, slugs = []) {

@@ -63,12 +63,23 @@ document.addEventListener('pointerover',showMapTip);document.addEventListener('f
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[data-province]')){ev.preventDefault();ev.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 $('#dialog').addEventListener('click',ev=>{if(ev.target===$('#dialog')){const r=ev.target.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)ev.target.close()}});
 window.addEventListener('hashchange',()=>gotoTab(location.hash.slice(1)));
-let lastPoll=0;
-async function tick(){
-  if(document.hidden||!current()||!S.doc||S.loading||Date.now()-lastPoll<55000)return;
-  lastPoll=Date.now();await refresh();if(current()&&S.tab==='territorio'&&S.municipal?.municipalities)void loadMunicipalities(true)
+let autoRefreshTimer;
+function cancelAutoRefresh(){
+  clearTimeout(autoRefreshTimer);
 }
-setInterval(tick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick()});window.addEventListener('online',()=>{if(current()&&S.doc)void refresh()});
+function scheduleAutoRefresh(){
+  cancelAutoRefresh();
+  if(document.hidden||!current()||S.doc?.date!==S.date||S.doc.chamber!==S.chamber||S.loading)return;
+  const elapsed=Date.now()-(S.lastRefreshAt??0);
+  autoRefreshTimer=setTimeout(runAutoRefresh,Math.max(0,preferences.interval*1000-elapsed));
+}
+async function runAutoRefresh(){
+  if(document.hidden||!current()||S.doc?.date!==S.date||S.doc.chamber!==S.chamber||S.loading)return;
+  await refresh();
+  if(current()&&S.tab==='territorio'&&S.municipal?.municipalities)void loadMunicipalities(true);
+}
+document.addEventListener('visibilitychange',scheduleAutoRefresh);
+window.addEventListener('online',()=>{if(current()&&S.doc)void refresh()});
 (async function start(){
   try{const index=await localData('data/archive/index.json');S.index=index.elections.slice().sort((a,b)=>b.date.localeCompare(a.date));$('#election').innerHTML=electionOptions();gotoTab(location.hash.slice(1)||'resumen');await loadSelection()}
   catch(err){$('#content').innerHTML='<div class="empty">No se pudo abrir el índice electoral. Abre la carpeta completa en un navegador actualizado.</div>';$('#network').textContent='Error al leer el archivo';console.error(err)}
